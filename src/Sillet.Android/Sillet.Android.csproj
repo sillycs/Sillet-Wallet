@@ -23,6 +23,7 @@
     <AndroidLinkMode>SdkOnly</AndroidLinkMode>
     <AndroidEnableSGenConcurrent>true</AndroidEnableSGenConcurrent>
     <NoWarn>$(NoWarn);CS0618;CA1422;CA1416;XAOBS001</NoWarn>
+    <CheckEolWorkloads>false</CheckEolWorkloads>
   </PropertyGroup>
 
   <ItemGroup>
