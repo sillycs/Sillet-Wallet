@@ -371,6 +371,22 @@
                         </Grid>
                     </Border>
                 </Button>
+                <Button Classes="row" Command="{Binding SupportDetailsCommand}" Click="SupportAction_Click">
+                    <Border Classes="soft" Padding="12,12">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Path Classes="icon" Width="22" Height="22" Data="{StaticResource IconCopy}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Margin="14,0,0,0" Text="{ui:Tr 'Copy details for support'}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </Button>
+                <Button Classes="row" Click="SupportReport_Click">
+                    <Border Classes="soft" Padding="12,12">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Path Classes="icon" Width="22" Height="22" Data="{StaticResource IconShare}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Margin="14,0,0,0" Text="{ui:Tr 'Report a problem on GitHub'}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </Button>
             </StackPanel>
         </Border>
 

@@ -41,6 +41,33 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <StackPanel Spacing="8" IsVisible="{Binding CanSendFromWallet}">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,10,0,0">
+                    <Path Classes="icon small" Data="{StaticResource IconHeart}" Stroke="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{ui:Tr 'Amount in US dollars'}" Classes="section" Margin="0" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Amounts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Classes="row" Margin="3" Command="{Binding $parent[ItemsControl].DataContext.SelectAmountCommand}" CommandParameter="{Binding}">
+                                <Border CornerRadius="12" Padding="4,10" Background="{DynamicResource SurfaceAltBrush}" BorderThickness="1.5"
+                                        Classes="opt" Classes.selected="{Binding IsSelected}">
+                                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Text="{Binding CustomText, Mode=TwoWay}" Watermark="{ui:Tr 'Or type another amount in US dollars'}" MaxLength="9" />
+                <TextBlock Text="{Binding AmountHint}" Classes="caption" IsVisible="{Binding HasAmountHint}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding BalanceText}" Classes="caption" />
+                <Button Classes="primary" Content="{Binding SendText}" Command="{Binding SendCommand}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <TextBlock Text="{Binding SendHint}" Classes="caption" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsWatchOnly}" />
+            <TextBlock Text="{ui:Tr 'Or send from any wallet'}" Classes="section" Margin="4,10,0,0" />
             <Border Classes="card" Padding="18">
                 <StackPanel Spacing="12">
                     <StackPanel Spacing="2" HorizontalAlignment="Center">
@@ -71,31 +98,6 @@
                 </StackPanel>
             </Border>
 
-            <StackPanel Spacing="8" IsVisible="{Binding CanSendFromWallet}">
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,10,0,0">
-                    <Path Classes="icon small" Data="{StaticResource IconHeart}" Stroke="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{ui:Tr 'Donate from Sillet'}" Classes="section" Margin="0" VerticalAlignment="Center" />
-                </StackPanel>
-                <ItemsControl ItemsSource="{Binding Amounts}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Classes="row" Margin="3" Command="{Binding $parent[ItemsControl].DataContext.SelectAmountCommand}" CommandParameter="{Binding}">
-                                <Border CornerRadius="12" Padding="4,10" Background="{DynamicResource SurfaceAltBrush}" BorderThickness="1.5"
-                                        Classes="opt" Classes.selected="{Binding IsSelected}">
-                                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                </Border>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding AmountHint}" Classes="caption" IsVisible="{Binding HasAmountHint}" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding BalanceText}" Classes="caption" />
-                <Button Classes="primary" Content="{Binding SendText}" Command="{Binding SendCommand}" HorizontalAlignment="Stretch" />
-            </StackPanel>
-            <TextBlock Text="{Binding SendHint}" Classes="caption" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsWatchOnly}" />
             <TextBlock Text="{ui:Tr 'Any amount helps, thx :3'}" Classes="caption" HorizontalAlignment="Center" />
         </StackPanel>
     </ScrollViewer>

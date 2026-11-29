@@ -9,11 +9,11 @@
     <AssemblyName>Sillet.Android</AssemblyName>
     <ApplicationId>fun.raton.sillet</ApplicationId>
     <ApplicationTitle>Sillet</ApplicationTitle>
-    <ApplicationVersion>10</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.8</ApplicationDisplayVersion>
+    <ApplicationVersion>11</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.9</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RunAOTCompilation>true</RunAOTCompilation>
-    <AndroidEnableProfiledAot>true</AndroidEnableProfiledAot>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <AndroidStripILAfterAOT>true</AndroidStripILAfterAOT>
     <AndroidUseAssemblyStore>true</AndroidUseAssemblyStore>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>

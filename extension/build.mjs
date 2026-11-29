@@ -28,7 +28,8 @@ const CHAIN_ICON = { 1: 'ethereum', 42161: 'arbitrum-one', 10: 'optimism', 8453:
 const TOKEN_ICONS = ['ETH', 'USDT', 'USDC', 'LINK', 'BNB', 'DAI', 'WBTC', 'AVAX', 'POL', 'FDUSD', 'UNI', 'ARB', 'OP', 'USDE', 'MATIC',
   'BTC', 'LTC', 'DOGE', 'BCH', 'XRP', 'SOL', 'ADA', 'DOT', 'TRX', 'XLM', 'XMR', 'ATOM', 'ETC', 'NEAR', 'FIL', 'ALGO', 'VET', 'ICP', 'AAVE', 'MKR', 'GRT', 'SAND', 'MANA', 'AXS',
   'THETA', 'EOS', 'XTZ', 'NEO', 'DASH', 'ZEC', 'IOTA', 'QTUM', 'ZIL', 'ENJ', 'BAT', 'COMP', 'SNX', 'YFI', 'CRV', 'SUSHI', 'ONE', 'HBAR', 'FTM', 'EGLD', 'FLOW', 'KSM', 'RUNE',
-  'CAKE', 'LDO', 'APE', 'SHIB', 'STX', 'KAVA', 'WAVES', 'ZRX', 'LRC', 'CHZ', 'BNT', 'OMG', 'ANKR', 'CELO', 'RVN', 'XEM', 'DCR', 'BTG', 'STEEM', 'HIVE', 'OCEAN', 'REP', 'STORJ', 'SC', 'ONT', 'ICX', 'LSK', 'BTS', 'GNO', 'TUSD', 'USDP', 'BUSD', 'LEO', 'CRO', 'KCS', 'GAS'];
+  'CAKE', 'LDO', 'APE', 'SHIB', 'STX', 'KAVA', 'WAVES', 'ZRX', 'LRC', 'CHZ', 'BNT', 'OMG', 'ANKR', 'CELO', 'RVN', 'XEM', 'DCR', 'BTG', 'STEEM', 'HIVE', 'OCEAN', 'REP', 'STORJ', 'SC', 'ONT', 'ICX', 'LSK', 'BTS', 'GNO', 'TUSD', 'USDP', 'BUSD', 'LEO', 'CRO', 'KCS', 'GAS',
+  'TON', 'PEPE', 'SUI', 'APT', 'INJ', 'SEI', 'TIA', 'IMX', 'RNDR', 'RENDER', 'FET', 'TAO', 'WIF', 'BONK', 'FLOKI', 'JUP', 'PYTH', 'JTO', 'ONDO', 'ENA', 'ETHFI', 'PENDLE', 'GMX', 'DYDX', 'SNX', '1INCH', 'BLUR', 'MASK', 'GALA', 'LPT', 'ZK', 'STRK', 'MNT', 'METIS', 'SKL', 'CFX', 'FXS', 'FRAX', 'LUNC', 'LUNA', 'USTC', 'RPL', 'SSV', 'WOO', 'ENS', 'AUDIO', 'MINA', 'ROSE', 'KDA', 'XDC', 'BSV', 'XEC', 'CKB', 'HNT', 'IOTX', 'BEAM', 'AR', 'ASTR', 'GLMR', 'MOVR', 'CVX', 'LQTY', 'BAL', 'UMA', 'BAND', 'API3', 'CELR', 'COTI', 'DENT', 'HOT', 'IOST', 'JASMY', 'NKN', 'OGN', 'PAXG', 'XAUT', 'PYUSD', 'USDD', 'USD1', 'GUSD', 'EURC', 'EURT', 'STETH', 'WSTETH', 'RETH', 'CBETH', 'WEETH', 'WBNB', 'WETH', 'WAVAX', 'WSOL', 'BGB', 'OKB', 'GT', 'HT', 'MX', 'FLR', 'XCN', 'KAS', 'ZETA', 'MOVE', 'S', 'BERA', 'IP', 'TRUMP', 'VIRTUAL', 'AI16Z', 'ARKM', 'AGIX', 'WLD', 'PNUT', 'POPCAT', 'MEW', 'NEIRO', 'BRETT', 'TURBO', 'MOG'];
 const TOKEN_FROM_CHAIN = { KAIA: 8217, XDAI: 100 };
 function unpack(file) {
   const s = readFileSync(file, 'utf8');
@@ -50,6 +51,8 @@ function makeCoins() {
     have.tokens.push(sym);
   }
   for (const [sym, id] of Object.entries(TOKEN_FROM_CHAIN)) { if (files['chain-' + id + '.svg']) { files['token-' + sym + '.svg'] = files['chain-' + id + '.svg']; have.tokens.push(sym); } }
+  // Dogecoin and Bitcoin Cash have no network picture, so use their coin picture
+  for (const [id, sym] of [['dogecoin', 'DOGE'], ['bitcoincash', 'BCH']]) { if (!files['chain-' + id + '.svg'] && files['token-' + sym + '.svg']) { files['chain-' + id + '.svg'] = files['token-' + sym + '.svg']; have.chains.push(id); } }
   files['token-WLD.svg'] = readFileSync(join(here, 'static/coins-extra/WLD.svg'), 'utf8'); have.tokens.push('WLD');
   return { files, have };
 }

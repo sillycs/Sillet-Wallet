@@ -11,3 +11,10 @@ New: the Android APK is now built and signed by GitHub Actions with a stable key
 Security: the APK certificate fingerprint is published with every release
 Security: every release file has a build attestation you can verify
 Security: updates and downloads now come from GitHub only
+New: sillet://send links open the Send screen already filled in (you always confirm), documented in docs/CONNECT.md
+New: Connect to apps shows supported networks, session details, Disconnect all and help if a link does not work
+New: Support has Copy details and Report a problem buttons
+Improved: donations are always in US dollars, with small suggested amounts or your own amount, and a cleaner layout
+Improved: Android runs smoother (full AOT, bigger GC nursery, high refresh rate, larger GPU cache, faster page changes, no scroll bars)
+Improved: extension shows real coin and network pictures for many more coins, and the fallback picture matches the dark theme
+New: sillet://send and https://raton.fun/wallet/send open the Send screen on Android and Windows

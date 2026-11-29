@@ -37,6 +37,16 @@ namespace Sillet.WcInterop
     {
         private static async Task<int> Main(string[] args)
         {
+            // payment links: only well formed ones are read
+            var ok = SilletLinks.ParseSend("sillet://send?chain=bitcoin&to=bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4&amount=0.001");
+            if (ok == null || ok.Chain != "bitcoin" || ok.Amount != "0.001" || ok.Symbol != null) throw new Exception("send link not read");
+            var token = SilletLinks.ParseSend("sillet://send?chain=ethereum&symbol=USDC&to=0xc3633a27A75FD4AE7ddEdbb01C5Ba8703bd8D4d5&amount=25");
+            if (token == null || token.Symbol != "USDC") throw new Exception("token link not read");
+            if (SilletLinks.ParseSend("sillet://send?chain=bitcoin&to=bad") != null) throw new Exception("short address accepted");
+            if (SilletLinks.ParseSend("sillet://send?chain=bitcoin&to=bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4&amount=1e9").Amount != null) throw new Exception("odd amount accepted");
+            if (SilletLinks.ParseSend("https://evil.example/wallet/send?chain=bitcoin&to=bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4") != null) throw new Exception("foreign link accepted");
+            Console.WriteLine("LINKS OK");
+
             var relay = args[0];
             var uri = args[1];
             var rpc = args[2];

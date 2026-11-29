@@ -388,6 +388,21 @@
                                     <TextBlock Text="{c:Tr 'Ask our community or staff'}" Margin="12,0,0,0" FontSize="12.5" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
+                            <Border Style="{StaticResource Divider}" Margin="6,4" />
+                            <Button Command="{Binding SupportDetailsCommand}" Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Left" Padding="10,9" FontWeight="Normal"
+                                    Foreground="{DynamicResource TextBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="15" Width="20" VerticalAlignment="Center" />
+                                    <TextBlock Text="{c:Tr 'Copy details for support'}" Margin="12,0,0,0" FontSize="12.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding SupportReportCommand}" Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Left" Padding="10,9" FontWeight="Normal"
+                                    Foreground="{DynamicResource TextBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="15" Width="20" VerticalAlignment="Center" />
+                                    <TextBlock Text="{c:Tr 'Report a problem on GitHub'}" Margin="12,0,0,0" FontSize="12.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Border>
                 </Popup>

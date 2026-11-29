@@ -72,6 +72,10 @@
     </Application.Resources>
     <Application.Styles>
         <FluentTheme />
+        <!-- touch screen: no scroll bars, they cost drawing time on every scroll -->
+        <Style Selector="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+        </Style>
         <Style Selector="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>

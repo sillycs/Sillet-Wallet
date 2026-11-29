@@ -114,6 +114,8 @@ namespace Sillet.App.ViewModels
             ToggleSupportCommand = new RelayCommand(() => IsSupportOpen = !IsSupportOpen);
             SupportTelegramCommand = new RelayCommand(() => { IsSupportOpen = false; Ui.OpenUrl("https://t.me/sillycs"); });
             SupportDiscordCommand = new RelayCommand(() => { IsSupportOpen = false; Ui.OpenUrl("https://discord.gg/NBMWgX9Crq"); });
+            SupportReportCommand = new RelayCommand(() => { IsSupportOpen = false; Ui.OpenUrl("https://github.com/sillycs/Sillet-Wallet/issues/new"); });
+            SupportDetailsCommand = new RelayCommand(CopySupportDetails);
             OpenRatonCommand = new RelayCommand(() => Ui.OpenUrl("https://raton.fun"));
             OpenAlternativeCommand = new RelayCommand(() => Ui.OpenUrl("https://alternative.me/crypto/fear-and-greed-index/"));
             OpenCoinGeckoCommand = new RelayCommand(() => Ui.OpenUrl("https://www.coingecko.com"));
@@ -599,6 +601,9 @@ namespace Sillet.App.ViewModels
             // a WalletConnect link that came from a web page or another app
             var wcLink = Sillet.WalletConnect.WalletConnectLinks.Extract(target);
             if (wcLink != null) { OpenWalletConnectLink(wcLink); return; }
+            // a payment request (sillet://send?...): fills in the Send screen, the person confirms it
+            var sendLink = Sillet.WalletConnect.SilletLinks.ParseSend(target);
+            if (sendLink != null) { OpenSendLink(sendLink); return; }
             if (IsUnlocked && NavItems.Any(n => n.Key == target))
             {
                 _pendingTarget = null;
@@ -671,6 +676,20 @@ namespace Sillet.App.ViewModels
         }
 
         private string _pendingWcLink;
+        private Sillet.WalletConnect.SilletSendLink _pendingSend;
+
+        public void OpenSendLink(Sillet.WalletConnect.SilletSendLink link)
+        {
+            if (!IsUnlocked || Send == null) { _pendingSend = link; return; }
+            var asset = AllAssets.FirstOrDefault(a => a.Chain.Id == link.Chain && (link.Symbol == null
+                ? a.Symbol == a.Chain.Native.Symbol
+                : string.Equals(a.Symbol, link.Symbol, StringComparison.OrdinalIgnoreCase)));
+            if (asset == null) { ShowToast(Loc.T("Sillet does not support that coin or network")); return; }
+            Navigate("send");
+            Send.Preselect(asset);
+            Send.ToAddress = link.To;
+            if (link.Amount != null) Send.AmountText = link.Amount;
+        }
 
         public void ShowDonate()
         {
@@ -682,7 +701,32 @@ namespace Sillet.App.ViewModels
         public RelayCommand ToggleSupportCommand { get; }
         public RelayCommand SupportTelegramCommand { get; }
         public RelayCommand SupportDiscordCommand { get; }
+        public RelayCommand SupportReportCommand { get; }
+        public RelayCommand SupportDetailsCommand { get; }
         private bool _isSupportOpen;
+
+        // What support needs to help: app and system, never keys, addresses or balances
+        public string SupportDetailsText
+        {
+            get
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("Sillet " + AppInfo.CurrentVersion);
+                try { sb.AppendLine("System: " + System.Environment.OSVersion + (System.Environment.Is64BitOperatingSystem ? " 64-bit" : " 32-bit")); } catch (System.Exception) { }
+                try { sb.AppendLine("Language: " + System.Globalization.CultureInfo.CurrentUICulture.Name); } catch (System.Exception) { }
+                sb.AppendLine("Currency: " + Currency);
+                sb.AppendLine("Time (UTC): " + System.DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm"));
+                sb.Append("No keys, addresses or balances are included");
+                return sb.ToString();
+            }
+        }
+
+        private void CopySupportDetails()
+        {
+            IsSupportOpen = false;
+            Ui.CopyToClipboard(SupportDetailsText);
+            ShowToast(Loc.T("Details copied. Paste them in your message to support"));
+        }
 
         public bool IsSupportOpen
         {
@@ -868,6 +912,7 @@ namespace Sillet.App.ViewModels
             WalletConnect = new WalletConnectViewModel(this, WalletConnectHub);
             var wcStart = WalletConnectHub.StartAsync();
             if (_pendingWcLink != null) { var link = _pendingWcLink; _pendingWcLink = null; OpenWalletConnectLink(link); }
+            if (_pendingSend != null) { var pending = _pendingSend; _pendingSend = null; OpenSendLink(pending); }
             Raise(nameof(Home), nameof(Markets), nameof(Send), nameof(Receive), nameof(Activity), nameof(Trade), nameof(SettingsPage));
         }
 

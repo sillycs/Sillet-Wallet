@@ -10,7 +10,9 @@
                 <StackPanel>
                     <TextBlock Text="{c:Tr 'Connect to apps'}" Style="{StaticResource Text.Title}" FontSize="22" />
                     <TextBlock Text="{c:Tr 'Use WalletConnect to sign in to an app or website. On the app, choose WalletConnect and copy its link (it starts with wc:), then paste it here'}"
-                               Style="{StaticResource Text.Label}" TextWrapping="Wrap" Margin="0,6,0,16" LineHeight="19" />
+                               Style="{StaticResource Text.Label}" TextWrapping="Wrap" Margin="0,6,0,12" LineHeight="19" />
+                    <TextBlock Text="{c:Tr 'Works with Ethereum and EVM networks, Solana, Bitcoin, Litecoin and Dogecoin'}"
+                               Style="{StaticResource Text.Label}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,16" />
 
                     <StackPanel Visibility="{Binding IsNotReady, Converter={StaticResource BoolToVis}}">
                         <Border Style="{StaticResource Notice.Warning}" Padding="12,9">
@@ -34,7 +36,12 @@
             <Border Style="{StaticResource Card}" Padding="28,22" Margin="0,14,0,0" c:Anim.Enter="True" c:Anim.Delay="80"
                     Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <TextBlock Text="{c:Tr 'Connected apps'}" Style="{StaticResource Text.Subtitle}" />
+                    <Grid>
+                        <TextBlock Text="{c:Tr 'Connected apps'}" Style="{StaticResource Text.Subtitle}" VerticalAlignment="Center" />
+                        <Button Content="{c:Tr 'Disconnect all'}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Right"
+                                Command="{Binding DisconnectAllCommand}"
+                                Visibility="{Binding HasManySessions, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
                     <TextBlock Text="{c:Tr 'No apps are connected'}" Style="{StaticResource Text.Label}" Margin="0,10,0,0"
                                Visibility="{Binding HasNoSessions, Converter={StaticResource BoolToVis}}" />
                     <ItemsControl ItemsSource="{Binding Sessions}" Margin="0,8,0,0">
@@ -48,6 +55,7 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Host}" Style="{StaticResource Text.Label}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Label}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{c:Tr 'Disconnect'}" Style="{StaticResource Button.Secondary}"
                                             Command="{Binding DisconnectCommand}" CommandParameter="{Binding}" />
@@ -55,6 +63,18 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="28,22" Margin="0,14,0,0" c:Anim.Enter="True" c:Anim.Delay="160">
+                <StackPanel>
+                    <TextBlock Text="{c:Tr 'Not connecting?'}" Style="{StaticResource Text.Subtitle}" />
+                    <TextBlock Text="{c:Tr 'Check that the link is recent (they expire in a few minutes), that you are online, and that the app lists the network you want. Then try again with a new link'}"
+                               Style="{StaticResource Text.Label}" TextWrapping="Wrap" Margin="0,8,0,12" LineHeight="19" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{c:Tr 'Copy details for support'}" Style="{StaticResource Button.Secondary}" Command="{Binding HelpDetailsCommand}" />
+                        <Button Content="{c:Tr 'Contact support'}" Style="{StaticResource Button.Secondary}" Command="{Binding HelpTelegramCommand}" Margin="8,0,0,0" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

@@ -10,6 +10,7 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="{ui:Tr 'Connect to apps'}" FontSize="22" FontWeight="Bold" />
                     <TextBlock Text="{ui:Tr 'Use WalletConnect to sign in to an app or website. On the app, choose WalletConnect and copy its link (it starts with wc:), then paste it here'}" Classes="label" TextWrapping="Wrap" />
+                    <TextBlock Text="{ui:Tr 'Works with Ethereum and EVM networks, Solana, Bitcoin, Litecoin and Dogecoin'}" Classes="caption" TextWrapping="Wrap" />
 
                     <Border Classes="soft" IsVisible="{Binding IsNotReady}">
                         <TextBlock Text="{ui:Tr 'WalletConnect is not ready in this version'}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
@@ -35,7 +36,10 @@
             </Border>
 
             <StackPanel Spacing="8" IsVisible="{Binding IsReady}">
-                <TextBlock Text="{ui:Tr 'Connected apps'}" Classes="section" Margin="4,10,0,0" />
+                <Grid ColumnDefinitions="*,Auto" Margin="4,10,0,0">
+                    <TextBlock Text="{ui:Tr 'Connected apps'}" Classes="section" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="secondary" Content="{ui:Tr 'Disconnect all'}" Command="{Binding DisconnectAllCommand}" IsVisible="{Binding HasManySessions}" />
+                </Grid>
                 <TextBlock Text="{ui:Tr 'No apps are connected'}" Classes="caption" IsVisible="{Binding HasNoSessions}" />
                 <ItemsControl ItemsSource="{Binding Sessions}">
                     <ItemsControl.ItemTemplate>
@@ -45,6 +49,7 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Host}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Classes="secondary" Content="{ui:Tr 'Disconnect'}"
                                             Command="{Binding DisconnectCommand}" CommandParameter="{Binding}" />
@@ -54,6 +59,15 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+
+            <Border Classes="card" Padding="20">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{ui:Tr 'Not connecting?'}" Classes="section" />
+                    <TextBlock Text="{ui:Tr 'Check that the link is recent (they expire in a few minutes), that you are online, and that the app lists the network you want. Then try again with a new link'}" Classes="caption" TextWrapping="Wrap" />
+                    <Button Classes="secondary" Content="{ui:Tr 'Copy details for support'}" Command="{Binding HelpDetailsCommand}" HorizontalAlignment="Stretch" />
+                    <Button Classes="secondary" Content="{ui:Tr 'Contact support'}" Command="{Binding HelpTelegramCommand}" HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

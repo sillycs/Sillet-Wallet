@@ -37,7 +37,7 @@ namespace Sillet.App
             bool first;
             _instanceLock = new System.Threading.Mutex(true, "Sillet.SingleInstance." + Environment.UserName, out first);
             _showSignal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "Sillet.ShowWindow." + Environment.UserName);
-            var startLink = Sillet.WalletConnect.WalletConnectLinks.FromArguments(e.Args);
+            var startLink = Sillet.WalletConnect.SilletLinks.FromArguments(e.Args);
             if (!first)
             {
                 if (startLink != null) Sillet.App.Services.IncomingLink.Write(startLink);

@@ -131,7 +131,7 @@ namespace Sillet.Mobile.UI
         }
 
         private int _loaderGeneration;
-        private const int PageLoaderMs = 320;
+        private const int PageLoaderMs = 60;
         private bool _splashActive;
         private bool _applyQueued;
 
@@ -630,6 +630,17 @@ namespace Sillet.Mobile.UI
         {
             ShowSupport(false);
             OpenLink("https://discord.gg/NBMWgX9Crq");
+        }
+
+        private void SupportAction_Click(object sender, RoutedEventArgs e)
+        {
+            ShowSupport(false);
+        }
+
+        private void SupportReport_Click(object sender, RoutedEventArgs e)
+        {
+            ShowSupport(false);
+            OpenLink("https://github.com/sillycs/Sillet-Wallet/issues/new");
         }
 
         private void OpenLink(string url)

@@ -65,7 +65,7 @@ export function chainAvatar(chainId, size = 24) {
 export function tokenAvatar(symbol, size = 40) {
   const key = String(symbol || '?').toUpperCase();
   const known = TOKEN_STYLE[key];
-  const drawn = () => (known ? disc(size, known[0], known[1], known[2]) : disc(size, PALETTE[hash(key) % PALETTE.length], '#fff', key.slice(0, 1)));
+  const drawn = () => (known ? disc(size, known[0], known[1], known[2]) : disc(size, '#2A2A31', '#C9C9D1', key.slice(0, 1)));
   return have.tokens.includes(key) ? picture('coins/token-' + key + '.svg', size, '', drawn) : drawn();
 }
 
@@ -94,6 +94,5 @@ export function siteAvatar(origin, size = 36) {
   let host = origin;
   try { host = new URL(origin).hostname; } catch (e) { /* keep */ }
   const letter = host.replace(/^www\./, '').slice(0, 1).toUpperCase() || '?';
-  const bg = PALETTE[hash(host) % PALETTE.length];
-  return disc(size, bg, '#fff', letter);
+  return disc(size, '#2A2A31', '#C9C9D1', letter);
 }

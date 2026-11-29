@@ -570,7 +570,7 @@ function sendView() {
     }
   }
   const who = h('span', { class: 'hint' });
-  const showWho = () => { const n = nameOf(to.value.trim()); who.textContent = n ? '✓ ' + n : ''; };
+  const showWho = () => { const n = nameOf(to.value.trim()); who.textContent = n || ''; };
   to.addEventListener('input', showWho);
   showWho();
   const people = (S.contacts || []).slice(0, 4).map((c) => [c.name, c.address]);

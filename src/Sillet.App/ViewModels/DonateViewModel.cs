@@ -41,13 +41,14 @@ namespace Sillet.App.ViewModels
     {
         private bool _isSelected;
 
-        public DonateAmount(decimal fiat, string label)
+        public DonateAmount(decimal usd)
         {
-            Fiat = fiat;
-            Label = label;
+            Usd = usd;
+            Label = "US$" + usd.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        public decimal Fiat { get; }
+        // Donations are always set in US dollars so the amount means the same to everyone
+        public decimal Usd { get; }
         public string Label { get; }
 
         public bool IsSelected
@@ -63,6 +64,8 @@ namespace Sillet.App.ViewModels
         private DonateOption _selected;
         private bool _copied;
         private int _copyId;
+        private string _customText = "";
+        private const decimal MaxUsd = 10000m;
 
         public DonateViewModel(MainViewModel main)
         {
@@ -83,7 +86,8 @@ namespace Sillet.App.ViewModels
             {
                 var amount = p as DonateAmount;
                 foreach (var a in Amounts) a.IsSelected = a == amount && !a.IsSelected;
-                Raise(nameof(AmountHint), nameof(HasAmountHint), nameof(SendText));
+                if (_customText.Length > 0) { _customText = ""; Raise(nameof(CustomText)); }
+                RaiseAmount();
             });
             Selected = Options[0];
         }
@@ -97,21 +101,64 @@ namespace Sillet.App.ViewModels
 
         public void RefreshAmounts()
         {
-            Amounts = new[] { 2m, 5m, 10m, 25m }
-                .Select(v => _main.UsdToFiat(v))
-                .Select(v => new DonateAmount(v, Formatters.Fiat(v, _main.Currency))).ToList();
+            Amounts = new[] { 1m, 3m, 5m, 10m }.Select(v => new DonateAmount(v)).ToList();
             Raise(nameof(Amounts));
         }
 
+        private void RaiseAmount()
+        {
+            Raise(nameof(AmountHint), nameof(HasAmountHint), nameof(SendText), nameof(CanSendAmount), nameof(CustomInvalid));
+        }
+
+        // Another amount typed by the person, in US dollars
+        public string CustomText
+        {
+            get { return _customText; }
+            set
+            {
+                var text = (value ?? "").Trim();
+                if (!Set(ref _customText, text)) return;
+                if (text.Length > 0) foreach (var a in Amounts) a.IsSelected = false;
+                RaiseAmount();
+            }
+        }
+
+        private decimal? CustomUsd
+        {
+            get
+            {
+                decimal value;
+                var text = _customText.Replace(',', '.');
+                if (text.Length == 0 || !decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value)) return null;
+                return value > 0 && value <= MaxUsd ? (decimal?)value : null;
+            }
+        }
+
+        public bool CustomInvalid => _customText.Length > 0 && !CustomUsd.HasValue;
+
         private DonateAmount SelectedAmount => Amounts.FirstOrDefault(a => a.IsSelected);
+
+        // The amount in US dollars: a chip, or what was typed
+        private decimal? SelectedUsd
+        {
+            get
+            {
+                var amount = SelectedAmount;
+                if (amount != null) return amount.Usd;
+                return CustomUsd;
+            }
+        }
+
+        public bool CanSendAmount => SelectedUsd.HasValue;
 
         private decimal? CryptoAmount
         {
             get
             {
-                var amount = SelectedAmount;
-                if (amount == null || _selected == null || _selected.Asset == null || _selected.Asset.Price <= 0) return null;
-                return System.Math.Round(amount.Fiat / _selected.Asset.Price, 8);
+                var usd = SelectedUsd;
+                if (!usd.HasValue || _selected == null || _selected.Asset == null || _selected.Asset.Price <= 0) return null;
+                // The coin price is in the person's currency, so convert the dollars first (not rounded)
+                return System.Math.Round(usd.Value * _main.PerUsd / _selected.Asset.Price, 8);
             }
         }
 
@@ -119,9 +166,10 @@ namespace Sillet.App.ViewModels
         {
             get
             {
+                if (CustomInvalid) return Loc.F("Enter an amount between 0.01 and {0} US dollars", MaxUsd.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
                 var crypto = CryptoAmount;
                 if (crypto.HasValue) return "≈ " + Formatters.Crypto(crypto.Value) + " " + _selected.Symbol;
-                return SelectedAmount != null ? Loc.T("Prices are loading, the amount is filled in on the Send page") : "";
+                return SelectedUsd.HasValue ? Loc.T("Prices are loading, the amount is filled in on the Send page") : "";
             }
         }
 
@@ -140,7 +188,7 @@ namespace Sillet.App.ViewModels
                 _copyId++;
                 Copied = false;
                 Raise(nameof(Address), nameof(Title), nameof(Subtitle), nameof(CanSendFromWallet), nameof(SendText), nameof(WarningText),
-                      nameof(AmountHint), nameof(HasAmountHint), nameof(BalanceText));
+                      nameof(AmountHint), nameof(HasAmountHint), nameof(BalanceText), nameof(CanSendAmount));
             }
         }
 
@@ -155,8 +203,8 @@ namespace Sillet.App.ViewModels
             get
             {
                 if (_selected == null) return Loc.T("Donate from Sillet");
-                var amount = SelectedAmount;
-                return amount == null ? Loc.F("Donate {0} from Sillet", _selected.Symbol) : Loc.F("Donate {0} in {1}", amount.Label, _selected.Symbol);
+                var usd = SelectedUsd;
+                return !usd.HasValue ? Loc.F("Donate {0} from Sillet", _selected.Symbol) : Loc.F("Donate {0} in {1}", "US$" + usd.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), _selected.Symbol);
             }
         }
 

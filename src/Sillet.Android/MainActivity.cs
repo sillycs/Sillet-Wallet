@@ -19,10 +19,11 @@ namespace Sillet.Droid
     [Activity(Label = "Sillet", Theme = "@style/SilletTheme", Icon = "@mipmap/ic_launcher", RoundIcon = "@mipmap/ic_launcher_round", MainLauncher = true,
         LaunchMode = LaunchMode.SingleTask,
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize)]
-    // Links that open Sillet: sillet://, wc: and https://raton.fun/wallet/wc (the last one needs the assetlinks.json file on raton.fun to open without asking)
+    // Links that open Sillet: sillet://, wc: and https://raton.fun/wallet/wc and /wallet/send (the last one needs the assetlinks.json file on raton.fun to open without asking)
     [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "sillet")]
     [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "wc")]
     [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "https", DataHost = "raton.fun", DataPathPrefix = "/wallet/wc", AutoVerify = true)]
+    [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "https", DataHost = "raton.fun", DataPathPrefix = "/wallet/send", AutoVerify = true)]
     public class MainActivity : AvaloniaMainActivity<Sillet.Mobile.App>
     {
         private CaptureCallback _capture;
@@ -32,7 +33,48 @@ namespace Sillet.Droid
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
             return base.CustomizeAppBuilder(builder).WithInterFont()
-                .With(new AndroidPlatformOptions { RenderingMode = new[] { AndroidRenderingMode.Egl, AndroidRenderingMode.Software } });
+                .With(new AndroidPlatformOptions { RenderingMode = new[] { AndroidRenderingMode.Egl, AndroidRenderingMode.Software } })
+                .With(new SkiaOptions { MaxGpuResourceSizeBytes = GpuCacheBytes() });
+        }
+
+        // GPU cache for pictures and text: more on phones with more memory (96 to 160 MB), the default on small ones
+        private long GpuCacheBytes()
+        {
+            try
+            {
+                var manager = (ActivityManager)GetSystemService(ActivityService);
+                var mb = manager.MemoryClass;
+                if (manager.IsLowRamDevice || mb <= 192) return 96L * 1024 * 1024;
+                return (mb >= 384 ? 160L : 128L) * 1024 * 1024;
+            }
+            catch (Java.Lang.Exception)
+            {
+                return 96L * 1024 * 1024;
+            }
+        }
+
+        // Ask for the highest refresh rate the screen has at its current size. Not on Lite mode phones, to save battery
+        private void PreferHighRefreshRate()
+        {
+            try
+            {
+                if ((int)Build.VERSION.SdkInt < 23 || Window == null) return;
+                var manager = (ActivityManager)GetSystemService(ActivityService);
+                if (manager.IsLowRamDevice) return;
+                var display = WindowManager.DefaultDisplay;
+                var current = display.Mode;
+                var best = current;
+                foreach (var mode in display.GetSupportedModes())
+                {
+                    if (mode.PhysicalWidth == current.PhysicalWidth && mode.PhysicalHeight == current.PhysicalHeight && mode.RefreshRate > best.RefreshRate) best = mode;
+                }
+                var attributes = Window.Attributes;
+                attributes.PreferredDisplayModeId = best.ModeId;
+                Window.Attributes = attributes;
+            }
+            catch (Java.Lang.Exception)
+            {
+            }
         }
 
         private void RestartApp()
@@ -64,7 +106,7 @@ namespace Sillet.Droid
             {
                 // a link that opened Sillet
                 var link = intent == null ? null : intent.DataString;
-                if (!string.IsNullOrEmpty(link) && Sillet.WalletConnect.WalletConnectLinks.Extract(link) != null)
+                if (!string.IsNullOrEmpty(link) && Sillet.WalletConnect.SilletLinks.Accept(link) != null)
                 {
                     intent.SetData(null);
                     MobilePlatform.RequestTarget(link);
@@ -184,6 +226,7 @@ namespace Sillet.Droid
             MobilePlatform.Notify = (title, message, kind) => RunOnUiThread(() => ShowNotification(title, message, kind));
             MobilePlatform.SetBackground = on => RunOnUiThread(() => ApplyBackground(on));
             base.OnCreate(savedInstanceState);
+            PreferHighRefreshRate();
             MobilePlatform.SetSecure(AppSettings.Load().BlockScreenCapture);
             CreateChannel();
             AskNotificationPermission();
