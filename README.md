@@ -4,7 +4,7 @@ A wallet for Windows, Android and Linux with 21 networks, all from one 12-word p
 
 > **Sillet is new software. Please use only small amounts you can afford to lose until it has been used and reviewed for longer. It has not had an independent security audit yet**
 
-Made by the Raton team [raton.fun](https://raton.fun)
+Made by the Raton team → [raton.fun](https://raton.fun)
 
 ## Networks
 
@@ -81,6 +81,38 @@ See [SECURITY.md](SECURITY.md), [docs/ENDPOINTS.md](docs/ENDPOINTS.md) and [docs
 
 Try every network with a small amount first
 
+## Android and Linux
+
+```
+dotnet publish src/Sillet.Android -c Release -f net9.0-android
+```
+
+The APK ends up in `src/Sillet.Android/bin/Release/net9.0-android/publish/`. Copy it to your phone and allow installs from that source
+
+On Linux, with the .NET 9 SDK installed, run `./linux/install.sh` and you get `sillet` and `sillet-cli` in your app menu and `~/.local/bin`
+
+Still coming to mobile: fingerprint unlock, swap and buy
+
+## Command line
+
+`sillet-cli` uses the same wallets as the app. Run it alone for a menu, or try `sillet-cli balance`, `sillet-cli address tron`, `sillet-cli prices`, `sillet-cli wallets`. Add `--wallet <name>` to pick one
+
+## News and updates
+
+The home screen news come from `https://raton.fun/wallet/news.json`. Check `docs/news.json` for the format
+
+Sillet reads `version.json` from the latest GitHub release to tell you when there's a new version, and on Windows it can install it by itself (Settings → About)
+
+## Project layout
+
+```
+src/Sillet.Core      BIP39, derivation, signing, one class per network
+src/Sillet.App       WPF app
+src/Sillet.Cli       console app
+src/Sillet.Mobile    shared Avalonia UI
+src/Sillet.Android   Android app
+src/Sillet.Desktop   Avalonia desktop window
+```
 
 Adding an EVM network is one small class, check `LineaChain` for an example and register it in `WalletManager`
 

@@ -40,6 +40,9 @@ By default the extension only sends JSON-RPC requests to the same public nodes o
 | Swaps | exolix.com. Before you confirm, the app shows the provider's deposit address, the order id and the terms |
 | Buy and sell | MoonPay, Ramp, Transak, Buda, Orionx open in your browser |
 
+## Not used any more
+
+Country flags are bundled with the app. Sillet no longer contacts any third party for them
 
 
 ## WalletConnect in the Windows and Android apps
