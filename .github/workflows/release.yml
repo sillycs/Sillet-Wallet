@@ -1,6 +1,6 @@
 name: Release
 
-# The only way to publish Sillet. Push a tag like v2.0.0 and this workflow builds
+# The only way to publish Sillet. Push a tag like v1.2.0 and this workflow builds
 # everything from that commit, attests it and creates the GitHub Release.
 on:
   push:

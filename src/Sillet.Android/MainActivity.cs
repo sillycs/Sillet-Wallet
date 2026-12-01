@@ -53,7 +53,6 @@ namespace Sillet.Droid
             }
         }
 
-        // Ask for the highest refresh rate the screen has at its current size. Not on Lite mode phones, to save battery
         private void PreferHighRefreshRate()
         {
             try
@@ -61,15 +60,8 @@ namespace Sillet.Droid
                 if ((int)Build.VERSION.SdkInt < 23 || Window == null) return;
                 var manager = (ActivityManager)GetSystemService(ActivityService);
                 if (manager.IsLowRamDevice) return;
-                var display = WindowManager.DefaultDisplay;
-                var current = display.Mode;
-                var best = current;
-                foreach (var mode in display.GetSupportedModes())
-                {
-                    if (mode.PhysicalWidth == current.PhysicalWidth && mode.PhysicalHeight == current.PhysicalHeight && mode.RefreshRate > best.RefreshRate) best = mode;
-                }
                 var attributes = Window.Attributes;
-                attributes.PreferredDisplayModeId = best.ModeId;
+                attributes.PreferredRefreshRate = 120f;
                 Window.Attributes = attributes;
             }
             catch (Java.Lang.Exception)

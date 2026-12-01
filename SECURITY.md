@@ -23,4 +23,4 @@ Key generation and derivation, signing for every network, the encrypted vault, t
 - Administrator permission is requested only when Sillet lives in a protected folder such as Program Files
 - Android updates are installed by the user from the APK, which is signed with a stable key. Its certificate fingerprint is published with every release
 
-See [docs/RELEASING.md](docs/RELEASING.md) for how releases are built, signed and verified, and [docs/ENDPOINTS.md](docs/ENDPOINTS.md) for every server the app contacts
+See [docs/ENDPOINTS.md](docs/ENDPOINTS.md) for every server the app contacts
