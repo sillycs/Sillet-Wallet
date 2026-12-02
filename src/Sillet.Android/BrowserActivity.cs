@@ -86,6 +86,13 @@ namespace Sillet.Droid
             SetContentView(root);
             ShowAddress(_url);
             _web.LoadUrl(_url);
+            if (OperatingSystem.IsAndroidVersionAtLeast(33)) OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackHandler(this));
+        }
+
+        private void GoBackOrClose()
+        {
+            if (_web != null && _web.CanGoBack()) _web.GoBack();
+            else Finish();
         }
 
         private int Dp(int value)
@@ -194,6 +201,21 @@ namespace Sillet.Droid
             {
                 base.OnPageStarted(view, url, favicon);
                 _owner.ShowAddress(url);
+            }
+        }
+
+        private sealed class BackHandler : Java.Lang.Object, Android.Window.IOnBackInvokedCallback
+        {
+            private readonly BrowserActivity owner;
+
+            public BackHandler(BrowserActivity owner)
+            {
+                this.owner = owner;
+            }
+
+            public void OnBackInvoked()
+            {
+                owner.GoBackOrClose();
             }
         }
 

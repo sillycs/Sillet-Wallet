@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0-android</TargetFramework>
+    <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>Sillet.Droid</RootNamespace>
@@ -10,7 +10,7 @@
     <ApplicationId>fun.raton.sillet</ApplicationId>
     <ApplicationTitle>Sillet</ApplicationTitle>
     <ApplicationVersion>13</ApplicationVersion>
-    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>2.2.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RunAOTCompilation>true</RunAOTCompilation>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
@@ -22,9 +22,7 @@
     <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
     <AndroidLinkMode>SdkOnly</AndroidLinkMode>
     <AndroidEnableSGenConcurrent>true</AndroidEnableSGenConcurrent>
-    <NoWarn>$(NoWarn);CS0618;CA1422;CA1416;XAOBS001;NETSDK1202</NoWarn>
-    <CheckEolWorkloads>false</CheckEolWorkloads>
-    <CheckEolWorkloads>false</CheckEolWorkloads>
+    <NoWarn>$(NoWarn);CS0618;CA1422;CA1416;XAOBS001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

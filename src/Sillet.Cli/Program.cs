@@ -14,7 +14,7 @@ namespace Sillet.Cli
 {
     internal static class Program
     {
-        public const string Version = "1.2.0";
+        public const string Version = "2.2.0";
 
         private static async Task<int> Main(string[] args)
         {

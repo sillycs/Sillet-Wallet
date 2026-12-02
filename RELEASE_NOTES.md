@@ -18,4 +18,9 @@ Improved: donations are always in US dollars, with small suggested amounts or yo
 Improved: Android runs smoother (full AOT, bigger GC nursery, high refresh rate, larger GPU cache, faster page changes, no scroll bars)
 Improved: extension shows real coin and network pictures for many more coins, and the fallback picture matches the dark theme
 New: sillet://send and https://raton.fun/wallet/send open the Send screen on Android and Windows
-Improved: Android asks for the highest screen refresh rate with a simpler call
+Fixed: Android now really uses the highest screen refresh rate (Lite mode keeps it at 60 Hz to save battery)
+Fixed: turning Lite mode on or off on Android reopens Sillet instead of just closing it
+Fixed: Ledger over Bluetooth on Android 7 to 11 asks for the location permission those versions need to find it
+Fixed: the back button goes back a page in the built-in browser on Android 16
+Fixed: the update check finds new versions again on Android, Windows and Linux
+Improved: the Android app is built with .NET 10 and targets Android 16

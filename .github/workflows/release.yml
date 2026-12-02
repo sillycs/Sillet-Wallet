@@ -1,6 +1,6 @@
 name: Release
 
-# The only way to publish Sillet. Push a tag like v1.2.0 and this workflow builds
+# The only way to publish Sillet. Push a tag like v2.2.0 and this workflow builds
 # everything from that commit, attests it and creates the GitHub Release.
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           dotnet-version: |
             8.0.x
-            9.0.x
+            10.0.x
 
       - name: Check the tag matches the code and the release key is set
         shell: pwsh
@@ -100,9 +100,19 @@ jobs:
           }
           [IO.File]::WriteAllBytes("$PWD/sillet.keystore", [Convert]::FromBase64String($env:KEYSTORE_B64))
           dotnet workload install android
-          dotnet publish src/Sillet.Android -c Release -f net9.0-android -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$PWD/sillet.keystore" -p:AndroidSigningStorePass="env:KEYSTORE_PASSWORD" -p:AndroidSigningKeyAlias="$env:KEY_ALIAS" -p:AndroidSigningKeyPass="env:KEYSTORE_PASSWORD"
-          Copy-Item (Get-ChildItem src/Sillet.Android/bin/Release/net9.0-android/publish/*-Signed.apk | Select-Object -First 1).FullName dist/Sillet.apk
+          dotnet publish src/Sillet.Android -c Release -f net10.0-android -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$PWD/sillet.keystore" -p:AndroidSigningStorePass="env:KEYSTORE_PASSWORD" -p:AndroidSigningKeyAlias="$env:KEY_ALIAS" -p:AndroidSigningKeyPass="env:KEYSTORE_PASSWORD"
+          Copy-Item (Get-ChildItem src/Sillet.Android/bin/Release/net10.0-android/publish/*-Signed.apk | Select-Object -First 1).FullName dist/Sillet.apk
           Remove-Item sillet.keystore
+
+      - name: Update check files (version.json and version-android.json)
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $releasePage = "https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}"
+          $updateInfo = [ordered]@{ version = $version; url = $releasePage } | ConvertTo-Json -Compress
+          $noBom = New-Object Text.UTF8Encoding $false
+          [IO.File]::WriteAllText("$PWD/dist/version.json", $updateInfo, $noBom)
+          if (Test-Path dist/Sillet.apk) { [IO.File]::WriteAllText("$PWD/dist/version-android.json", $updateInfo, $noBom) }
+          Get-ChildItem dist/version*.json | ForEach-Object { "$($_.Name): $(Get-Content $_.FullName -Raw)" }
 
       - name: Checksums
         run: |

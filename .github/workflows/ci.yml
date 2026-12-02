@@ -17,7 +17,7 @@ jobs:
         with:
           dotnet-version: |
             8.0.x
-            9.0.x
+            10.0.x
       - name: Restore
         run: dotnet restore src/Sillet.Core/Sillet.Core.csproj
       - name: Unit tests (derivation, addresses, update signatures)
@@ -26,6 +26,18 @@ jobs:
         run: |
           dotnet build src/Sillet.App -c Release
           dotnet build src/Sillet.Cli -c Release
+
+  android:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Android workload
+        run: dotnet workload install android
+      - name: Build the Android app
+        run: dotnet build src/Sillet.Android -c Release -p:RunAOTCompilation=false -p:AndroidStripILAfterAOT=false
 
   extension:
     runs-on: ubuntu-latest

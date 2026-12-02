@@ -53,37 +53,51 @@ namespace Sillet.Droid
             }
         }
 
-        private void PreferHighRefreshRate()
+        private const float SteadyRefreshRate = 60f;
+
+        private void ApplyRefreshRate()
         {
             try
             {
-                if ((int)Build.VERSION.SdkInt < 23 || Window == null) return;
+                if (Window == null) return;
+                var display = WindowManager.DefaultDisplay;
+                var current = display == null ? null : display.GetMode();
+                if (current == null) return;
                 var manager = (ActivityManager)GetSystemService(ActivityService);
-                if (manager.IsLowRamDevice) return;
+                var steady = manager.IsLowRamDevice || AppSettings.Load().LiteMode;
+                Android.Views.Display.Mode best = null;
+                foreach (var mode in display.GetSupportedModes())
+                {
+                    if (mode.PhysicalWidth != current.PhysicalWidth || mode.PhysicalHeight != current.PhysicalHeight) continue;
+                    if (steady && mode.RefreshRate > SteadyRefreshRate + 1f) continue;
+                    if (best == null || mode.RefreshRate > best.RefreshRate) best = mode;
+                }
+                if (best == null) return;
                 var attributes = Window.Attributes;
-                attributes.PreferredRefreshRate = 120f;
+                if (attributes.PreferredDisplayModeId == best.ModeId) return;
+                attributes.PreferredDisplayModeId = best.ModeId;
                 Window.Attributes = attributes;
             }
-            catch (Java.Lang.Exception)
+            catch (Exception e) when (e is Java.Lang.Exception || e is InvalidOperationException || e is NullReferenceException || e is System.IO.IOException || e is UnauthorizedAccessException)
             {
             }
         }
 
         private void RestartApp()
         {
-            try
+            RunOnUiThread(() =>
             {
-                var launch = PackageManager.GetLaunchIntentForPackage(PackageName);
-                launch.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTask);
-                var pending = PendingIntent.GetActivity(this, 4242, launch, PendingIntentFlags.Immutable | PendingIntentFlags.CancelCurrent);
-                var alarms = (AlarmManager)GetSystemService(AlarmService);
-                alarms.Set(AlarmType.RtcWakeup, Java.Lang.JavaSystem.CurrentTimeMillis() + 400, pending);
-                FinishAffinity();
-                Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
-            }
-            catch (Java.Lang.Exception)
-            {
-            }
+                try
+                {
+                    var restart = new Intent(this, typeof(RestartActivity));
+                    restart.AddFlags(ActivityFlags.NewTask);
+                    restart.PutExtra(RestartActivity.OldProcessExtra, Android.OS.Process.MyPid());
+                    StartActivity(restart);
+                }
+                catch (Java.Lang.Exception)
+                {
+                }
+            });
         }
 
         protected override void OnNewIntent(Intent intent)
@@ -218,7 +232,6 @@ namespace Sillet.Droid
             MobilePlatform.Notify = (title, message, kind) => RunOnUiThread(() => ShowNotification(title, message, kind));
             MobilePlatform.SetBackground = on => RunOnUiThread(() => ApplyBackground(on));
             base.OnCreate(savedInstanceState);
-            PreferHighRefreshRate();
             MobilePlatform.SetSecure(AppSettings.Load().BlockScreenCapture);
             CreateChannel();
             AskNotificationPermission();
@@ -231,17 +244,19 @@ namespace Sillet.Droid
         {
             var usb = await LedgerUsb.OpenAsync(this);
             if (usb != null) return usb;
-            if (!await EnsureBluetoothPermissionAsync()) return null;
+            var allowed = await EnsureBluetoothPermissionAsync();
+            if (!allowed && OperatingSystem.IsAndroidVersionAtLeast(31)) return null;
             return await LedgerBle.OpenAsync(this);
         }
 
         private Task<bool> EnsureBluetoothPermissionAsync()
         {
-            if (!OperatingSystem.IsAndroidVersionAtLeast(31)) return Task.FromResult(true);
-            if (CheckSelfPermission(Android.Manifest.Permission.BluetoothConnect) == Permission.Granted && CheckSelfPermission(Android.Manifest.Permission.BluetoothScan) == Permission.Granted)
-                return Task.FromResult(true);
+            var needed = OperatingSystem.IsAndroidVersionAtLeast(31)
+                ? new[] { Android.Manifest.Permission.BluetoothConnect, Android.Manifest.Permission.BluetoothScan }
+                : new[] { Android.Manifest.Permission.AccessFineLocation };
+            if (needed.All(permission => CheckSelfPermission(permission) == Permission.Granted)) return Task.FromResult(true);
             _bluetoothPermission = new TaskCompletionSource<bool>();
-            RunOnUiThread(() => RequestPermissions(new[] { Android.Manifest.Permission.BluetoothConnect, Android.Manifest.Permission.BluetoothScan }, 31));
+            RunOnUiThread(() => RequestPermissions(needed, 31));
             return _bluetoothPermission.Task;
         }
 
@@ -266,37 +281,10 @@ namespace Sillet.Droid
             if (source != null) source.TrySetResult(resultCode == Result.Ok && data != null ? data.GetStringExtra("text") : null);
         }
 
-        private const float TargetRefreshRate = 60f;
-
-        private void AskForSteadyDisplayMode()
-        {
-            try
-            {
-                if (!OperatingSystem.IsAndroidVersionAtLeast(23)) return;
-                var display = WindowManager.DefaultDisplay;
-                var current = display == null ? null : display.GetMode();
-                if (current == null) return;
-                Android.Views.Display.Mode best = null;
-                foreach (var mode in display.GetSupportedModes())
-                {
-                    if (mode.PhysicalWidth != current.PhysicalWidth || mode.PhysicalHeight != current.PhysicalHeight) continue;
-                    if (mode.RefreshRate > TargetRefreshRate + 1f) continue;
-                    if (best == null || mode.RefreshRate > best.RefreshRate) best = mode;
-                }
-                if (best == null || best.ModeId == current.ModeId) return;
-                var attributes = Window.Attributes;
-                attributes.PreferredDisplayModeId = best.ModeId;
-                Window.Attributes = attributes;
-            }
-            catch (Exception e) when (e is Java.Lang.Exception || e is InvalidOperationException || e is NullReferenceException)
-            {
-            }
-        }
-
         protected override void OnResume()
         {
             base.OnResume();
-            AskForSteadyDisplayMode();
+            ApplyRefreshRate();
             _active = true;
         }
 
