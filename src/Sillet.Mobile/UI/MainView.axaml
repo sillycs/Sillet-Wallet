@@ -20,14 +20,29 @@
         <DataTemplate DataType="{x:Type vm:DonateViewModel}"><views:DonateView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:WalletConnectViewModel}"><views:WalletConnectView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TradeViewModel}"><views:SoonView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AddonsViewModel}"><views:AddonsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AddonPageViewModel}"><views:AddonPageView /></DataTemplate>
     </UserControl.DataTemplates>
 
     <Grid x:Name="Root" ClipToBounds="True" Background="{DynamicResource BgBrush}">
+        <Panel IsHitTestVisible="False" IsVisible="{Binding HasBackdrop}">
+            <Image Source="{Binding BackdropPath, Converter={StaticResource BackdropImage}}" Stretch="UniformToFill" IsVisible="{Binding HasBackdropImage}" />
+            <Image Source="/Assets/birthdaylogo.png" Stretch="Uniform" Margin="30" IsVisible="{Binding ShowLogoBackdrop}" />
+            <Viewbox Stretch="Fill" IsVisible="{Binding ShowFlagBackdrop}">
+                <Canvas Width="900" Height="600">
+                    <Rectangle Width="900" Height="600" Fill="#FFFFFF" />
+                    <Rectangle Canvas.Top="300" Width="900" Height="300" Fill="#D52B1E" />
+                    <Rectangle Width="300" Height="300" Fill="#0039A6" />
+                    <Polygon Fill="#FFFFFF" Points="150,65 169.1,123.7 230.8,123.7 180.9,160 200,218.8 150,182.5 100,218.8 119.1,160 69.2,123.7 130.9,123.7" />
+                </Canvas>
+            </Viewbox>
+            <Rectangle Fill="{DynamicResource BgBrush}" Opacity="{Binding BackdropOpacity}" />
+        </Panel>
         <ContentControl Content="{Binding AuthPage}" IsVisible="{Binding !IsUnlocked}" />
 
         <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsUnlocked}">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="14,10,10,6">
-                <Button Classes="row" Command="{Binding ToggleProfilesCommand}" HorizontalAlignment="Left">
+                <Button x:Name="ProfileButton" Classes="row" Command="{Binding ToggleProfilesCommand}" HorizontalAlignment="Left">
                     <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="20" Padding="6,6,14,6">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Panel Width="34" Height="34">
@@ -53,7 +68,7 @@
                 <Button Grid.Column="1" Classes="ghost" Click="Scan_Click">
                     <Path Classes="icon" Data="{StaticResource IconScan}" />
                 </Button>
-                <Button Grid.Column="2" Classes="ghost" Command="{Binding ToggleNotificationsCommand}">
+                <Button x:Name="BellButton" Grid.Column="2" Classes="ghost" Command="{Binding ToggleNotificationsCommand}">
                     <Grid Width="24" Height="24">
                         <Path Classes="icon" Data="{StaticResource IconBell}" />
                         <Ellipse Width="9" Height="9" Fill="{DynamicResource NegativeBrush}" Stroke="{DynamicResource BgBrush}" StrokeThickness="2"
@@ -171,6 +186,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                         <Path Classes="icon small" Data="{StaticResource IconScan}" />
                         <TextBlock Text="{ui:Tr 'Connect to apps'}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="secondary" Command="{Binding AddonsCommand}" Click="SheetAction_Click" HorizontalAlignment="Stretch">
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Path Classes="icon small" Data="{StaticResource IconImage}" />
+                        <TextBlock Text="{ui:Tr 'Plugins'}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
 
@@ -449,5 +470,7 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <ui:TutorialLayer x:Name="TutorialHost" DataContext="{Binding Tutorial}" />
     </Grid>
 </UserControl>

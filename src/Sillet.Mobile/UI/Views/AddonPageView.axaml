@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:Sillet.Mobile.UI"
+             x:Class="Sillet.Mobile.UI.Views.AddonPageView">
+    <ScrollViewer>
+        <StackPanel Margin="16,4,16,24" Spacing="12">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Title}" Classes="title" />
+                <TextBlock Text="{ui:Tr 'Everything you did with this wallet, counted on this device. Nothing leaves your computer'}" Classes="label" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Periods}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Classes="secondary" Margin="0,0,6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{Binding $parent[ItemsControl].DataContext.SetPeriodCommand}" CommandParameter="{Binding Key}">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Title}" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Border Height="2" CornerRadius="1" Background="{DynamicResource AccentBrush}" IsVisible="{Binding IsSelected}" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Classes="card" IsVisible="{Binding IsEmpty}">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <TextBlock Text="{ui:Tr 'Nothing here yet'}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Text="{ui:Tr 'Your transfers show up here once you send or receive something'}" Classes="caption" TextWrapping="Wrap" TextAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="12" IsVisible="{Binding HasData}">
+                <ItemsControl ItemsSource="{Binding Tiles}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Classes="card" Margin="0,0,8,8" Padding="16,14">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Value}" FontSize="24" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Label}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Classes="card">
+                    <ItemsControl ItemsSource="{Binding Facts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding Label}" Classes="caption" />
+                                    <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{ui:Tr 'Coins'}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Coins}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,10">
+                                        <Grid>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" Classes="caption" />
+                                        </Grid>
+                                        <Border Height="6" CornerRadius="3" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Width="{Binding Width}" Margin="0,5,0,0" />
+                                        <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" Margin="0,5,0,0" IsVisible="{Binding HasDetail}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{ui:Tr 'Networks'}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Networks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,10">
+                                        <Grid>
+                                            <TextBlock Text="{Binding Title}" FontSize="13" />
+                                            <TextBlock Text="{Binding Count}" HorizontalAlignment="Right" Classes="caption" />
+                                        </Grid>
+                                        <Border Height="6" CornerRadius="3" Background="{DynamicResource AccentBrush}" Opacity="0.7" HorizontalAlignment="Left" Width="{Binding Width}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding HasFees}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{ui:Tr 'Fees paid'}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Fees}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Label}" Classes="caption" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

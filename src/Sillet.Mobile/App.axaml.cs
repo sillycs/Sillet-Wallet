@@ -19,6 +19,9 @@ namespace Sillet.Mobile
             MobileStrings.Register();
             MobileDefaults.Apply();
             Sillet.App.Services.Loc.Enabled = true;
+            TutorialViewModel.Supported = true;
+            TutorialViewModel.Compact = true;
+            AddonsViewModel.ProgramsSupported = false;
             AvaloniaXamlLoader.Load(this);
         }
 

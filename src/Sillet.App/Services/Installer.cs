@@ -37,6 +37,22 @@ namespace Sillet.App.Services
             return string.IsNullOrEmpty(AppSettings.Load().InstallChoice);
         }
 
+        public static string CurrentPath
+        {
+            get
+            {
+                var viaProcess = UpdateService.RestartPath;
+                if (!string.IsNullOrEmpty(viaProcess)) return viaProcess;
+                foreach (var assembly in new[] { Assembly.GetEntryAssembly(), Assembly.GetExecutingAssembly() })
+                {
+                    if (assembly == null) continue;
+                    var path = assembly.Location;
+                    if (!string.IsNullOrEmpty(path) && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path)) return path;
+                }
+                return null;
+            }
+        }
+
         public static bool Available
         {
             get { return Environment.OSVersion.Platform == PlatformID.Win32NT; }
@@ -62,6 +78,7 @@ namespace Sillet.App.Services
 
         public static string Apply(string currentPath, bool moveToUserFolder, bool desktopShortcut, bool startMenuShortcut)
         {
+            if (string.IsNullOrEmpty(currentPath) || !File.Exists(currentPath)) throw new FileNotFoundException("Sillet could not find its own file");
             var target = currentPath;
             if (moveToUserFolder && !IsInstalledCopy(currentPath))
             {

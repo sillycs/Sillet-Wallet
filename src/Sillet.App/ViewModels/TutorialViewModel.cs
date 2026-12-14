@@ -25,12 +25,13 @@ namespace Sillet.App.ViewModels
     public sealed class TutorialViewModel : ObservableObject
     {
         public static bool Supported { get; set; }
+        public static bool Compact { get; set; }
 
         private static readonly Random Dice = new Random();
 
         private static readonly TutorialStep[] Script =
         {
-            new TutorialStep("Hi! I'm silly, the little blob of Sillet. Let me show you around, it only takes a minute", "home", "center", "talk"),
+            new TutorialStep("Hi! I'm Blob, the little guy of Sillet. Let me show you around, it only takes a minute", "home", "center", "talk"),
             new TutorialStep("You can click on me whenever you want and I will disappear, no hard feelings", null, "center", "cap"),
             new TutorialStep("This is Home. Your total balance is at the top, and below it your coins with their prices and how they moved", "home", "page", "explain"),
             new TutorialStep("On the left is the menu. It takes you to every page, and the button at the top collapses it. You can also press Ctrl and B", null, "nav", "explain"),
@@ -47,6 +48,30 @@ namespace Sillet.App.ViewModels
             new TutorialStep("If you like Sillet, you can support the Raton team from Donate", null, "navBottom", "love"),
             new TutorialStep("That is everything! Enjoy Sillet. I will be around, bye bye!", "home", "center", "happy"),
         };
+
+        private static readonly TutorialStep[] PhoneScript =
+        {
+            new TutorialStep("Hi! I'm Blob, the little guy of Sillet. Let me show you around, it only takes a minute", "home", "center", "talk"),
+            new TutorialStep("You can click on me whenever you want and I will disappear, no hard feelings", null, "center", "cap"),
+            new TutorialStep("This is Home. Your total balance is at the top, and below it your coins with their prices and how they moved", "home", "page", "explain"),
+            new TutorialStep("Tap your wallet name up here to switch wallets, create or import a new one, or add a Ledger as a hardware wallet", null, "profile", "explain"),
+            new TutorialStep("The bottom bar jumps between Home, Market, Activity and Settings, and the round plus button opens quick actions like Send, Receive, Donate, Connect and Plugins", null, "navBottom", "explain"),
+            new TutorialStep("Market shows live prices, so you can follow the coins you care about", "market", "page", "explain"),
+            new TutorialStep("Send is for paying someone. Paste or scan the address, choose the amount and check the fee before you confirm. Sillet warns you if an address looks wrong", "send", "page", "explain"),
+            new TutorialStep("Receive gives you your address and a QR code for each network. Share it to get paid, and Sillet tells you the moment money arrives", "receive", "page", "explain"),
+            new TutorialStep("Activity keeps the list of everything you sent and received, with its status, and you can save a receipt", "activity", "page", "explain"),
+            new TutorialStep("The bell tells you about payments, news and big price moves", null, "bell", "explain"),
+            new TutorialStep("Settings is where you protect your wallet: password, security checkup, backup, language and more", "settings", "page", "shield"),
+            new TutorialStep("Also in Settings you can pick a theme, use your own picture as the background and add Plugins from the quick actions", null, "page", "explain"),
+            new TutorialStep("Write your recovery phrase on paper and keep it offline. It is the only way to get your money back, and nobody can recover it for you", null, "page", "shield"),
+            new TutorialStep("If you like Sillet, you can support the Raton team from Donate", null, "navBottom", "love"),
+            new TutorialStep("That is everything! Enjoy Sillet. I will be around, bye bye!", "home", "center", "happy"),
+        };
+
+        private static TutorialStep[] Steps
+        {
+            get { return Compact ? PhoneScript : Script; }
+        }
 
         private readonly MainViewModel main;
         private CancellationTokenSource cancel;
@@ -180,7 +205,7 @@ namespace Sillet.App.ViewModels
             try
             {
                 await Task.Delay(900, source.Token);
-                foreach (var step in Script)
+                foreach (var step in Steps)
                 {
                     if (step.Page != null) main.Navigate(step.Page);
                     if (Anchor != step.Anchor)

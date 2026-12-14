@@ -31,6 +31,7 @@
         <ui:EqualsConverter x:Key="Equals" />
         <ui:QrConverter x:Key="Qr" />
         <ui:FileImageConverter x:Key="FileImage" />
+        <ui:BackdropImageConverter x:Key="BackdropImage" />
         <ui:AssetImageConverter x:Key="AssetImage" />
         <ui:HexBrushConverter x:Key="HexBrush" />
         <ui:TrConverter x:Key="Tr" />

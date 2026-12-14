@@ -53,7 +53,7 @@ namespace Sillet.App
             Sillet.App.Services.UpdateService.AutoUpdateRequested += update => Dispatcher.BeginInvoke(new Action(() => { var ignored = RunAutoUpdateAsync(update); }));
 
             Sillet.App.Services.Loc.Enabled = true;
-            if (startLink == null && Sillet.App.Services.Installer.ShouldOffer(Sillet.App.Services.UpdateService.RestartPath, e.Args) && OfferInstall())
+            if (startLink == null && Sillet.App.Services.Installer.ShouldOffer(Sillet.App.Services.Installer.CurrentPath, e.Args) && OfferInstall())
             {
                 _exiting = true;
                 Shutdown();
@@ -82,7 +82,7 @@ namespace Sillet.App
 
         private bool OfferInstall(bool dryRun = false)
         {
-            var currentPath = Sillet.App.Services.UpdateService.RestartPath;
+            var currentPath = Sillet.App.Services.Installer.CurrentPath;
             var dialog = new Sillet.App.Views.InstallWindow(Sillet.App.Services.Installer.HasWallet, Sillet.App.Services.Installer.IsInstalledCopy(currentPath));
             dialog.ShowDialog();
             if (!dialog.Accepted)
@@ -104,7 +104,7 @@ namespace Sillet.App
                 Sillet.App.Services.Installer.LaunchInstalledAndRemoveOriginal(currentPath, installedPath);
                 return true;
             }
-            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is System.Reflection.TargetInvocationException || ex is System.Runtime.InteropServices.COMException)
+            catch (Exception ex) when (ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is System.Reflection.TargetInvocationException || ex is System.Runtime.InteropServices.COMException)
             {
                 MessageBox.Show(Sillet.App.Services.Loc.T("Sillet could not be installed. It will keep running from where it is"), "Sillet", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;

@@ -240,6 +240,22 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Border Classes="card" Margin="0,2,0,0">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{ui:Tr 'Background image'}" FontWeight="SemiBold" />
+                    <TextBlock Text="{ui:Tr 'A picture behind the app, with a color layer so text stays easy to read'}" Classes="caption" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,8,*">
+                        <Button Classes="secondary" Content="{ui:Tr 'Choose image'}" Command="{Binding ChooseBackdropCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="13" />
+                        <Button Grid.Column="2" Classes="secondary" Content="{ui:Tr 'Remove image'}" Command="{Binding RemoveBackdropCommand}" IsVisible="{Binding HasBackdropImage}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="13" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" IsVisible="{Binding HasBackdropImage}">
+                        <TextBlock Text="{ui:Tr 'Color layer'}" Classes="caption" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="secondary" Content="&#x2212;" Command="{Binding BackdropLessCommand}" Padding="16,6" />
+                        <TextBlock Grid.Column="2" Text="{Binding BackdropDimText}" MinWidth="52" TextAlignment="Center" VerticalAlignment="Center" />
+                        <Button Grid.Column="3" Classes="secondary" Content="+" Command="{Binding BackdropMoreCommand}" Padding="16,6" />
+                    </Grid>
+                </StackPanel>
+            </Border>
 
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,10,0,0">
 
@@ -694,6 +710,28 @@
             </StackPanel>
             <Border Classes="card">
                 <StackPanel Spacing="12">
+                    <Button Classes="row" Command="{Binding OpenAddonsCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Path Classes="icon" Data="{StaticResource IconImage}" Stroke="{DynamicResource TextSecondaryBrush}" />
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="{ui:Tr 'Plugins'}" FontWeight="SemiBold" />
+                                <TextBlock Text="{ui:Tr 'Add pages and shortcuts from the community'}" Classes="caption" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Path Grid.Column="2" Classes="icon small" Data="{StaticResource IconForward}" Stroke="{DynamicResource TextTertiaryBrush}" />
+                        </Grid>
+                    </Button>
+                    <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" />
+                    <Button Classes="row" Command="{Binding ShowTutorialCommand}" IsVisible="{Binding CanWatchTutorial}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Path Classes="icon" Data="{StaticResource IconLifebuoy}" Stroke="{DynamicResource TextSecondaryBrush}" />
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                <TextBlock Text="{ui:Tr 'Guided tour'}" FontWeight="SemiBold" />
+                                <TextBlock Text="{ui:Tr 'Blob walks you through every part of Sillet again'}" Classes="caption" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Path Grid.Column="2" Classes="icon small" Data="{StaticResource IconForward}" Stroke="{DynamicResource TextTertiaryBrush}" />
+                        </Grid>
+                    </Button>
+                    <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" IsVisible="{Binding CanWatchTutorial}" />
                     <Button Classes="row" Click="Donate_Click">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Path Classes="icon" Data="{StaticResource IconHeart}" Stroke="{DynamicResource NegativeBrush}" />

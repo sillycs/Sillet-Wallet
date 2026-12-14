@@ -69,6 +69,7 @@ namespace Sillet.App.ViewModels
         }
 
         public bool IsProgram => Manifest.IsProgram;
+        public bool ProgramBlocked => Manifest.IsProgram && !AddonsViewModel.ProgramsSupported;
         public bool NeedsApproval => Manifest.IsProgram && owner.IsEnabled(Manifest.Id) && !owner.IsApproved(Manifest);
         public string StatusText => NeedsApproval ? Loc.T("Needs your approval") : IsEnabled ? Loc.T("On") : Loc.T("Off");
 
@@ -82,6 +83,12 @@ namespace Sillet.App.ViewModels
             get { return owner.IsEnabled(Manifest.Id); }
             set
             {
+                if (value && ProgramBlocked)
+                {
+                    main.ShowToast(Loc.T("Program plugins only run on computers"), true);
+                    Refresh();
+                    return;
+                }
                 if (value && Manifest.IsProgram && !owner.IsApproved(Manifest))
                 {
                     var ignored = owner.ApproveAsync(this);
@@ -319,6 +326,8 @@ namespace Sillet.App.ViewModels
         private readonly Dictionary<string, AddonPageViewModel> pages = new Dictionary<string, AddonPageViewModel>();
         private readonly Dictionary<string, PluginRuntime> runtimes = new Dictionary<string, PluginRuntime>();
 
+        public static bool ProgramsSupported { get; set; } = true;
+
         public AddonsViewModel(MainViewModel main)
         {
             this.main = main;
@@ -335,9 +344,10 @@ namespace Sillet.App.ViewModels
                 main.Ui.CopyToClipboard(AddonStore.Example());
                 main.ShowToast(Loc.T("Example copied. Save it as hello.sillet in the plugins folder"));
             });
-            ImportCommand = new RelayCommand(() =>
+            ImportCommand = new AsyncCommand(async () =>
             {
                 var path = main.Ui.PickOpenPath("Sillet plugin|*.sillet;*.zip|All files|*.*");
+                if (path == null && main.Ui.SharesFiles) path = await main.Ui.PickBackupFileAsync();
                 if (path == null) return;
                 var manifest = AddonStore.Import(path);
                 if (manifest == null)
@@ -367,9 +377,10 @@ namespace Sillet.App.ViewModels
         public RelayCommand OpenFolderCommand { get; }
         public RelayCommand ReloadCommand { get; }
         public RelayCommand CopyExampleCommand { get; }
-        public RelayCommand ImportCommand { get; }
+        public AsyncCommand ImportCommand { get; }
         public RelayCommand InstallRecapCommand { get; }
         public bool HasRows => Rows.Count > 0;
+        public bool HasPages => NavItems.Count > 0;
         public bool IsEmpty => Rows.Count == 0;
         public bool CanInstallRecap => Rows.All(r => r.Manifest.Id != AddonStore.RecapId);
         public string CountText => Rows.Count == 1 ? Loc.T("1 plugin") : Loc.F("{0} plugins", Rows.Count);
@@ -411,6 +422,7 @@ namespace Sillet.App.ViewModels
 
         public void StartPrograms()
         {
+            if (!ProgramsSupported) return;
             foreach (var row in Rows)
             {
                 var manifest = row.Manifest;
@@ -477,7 +489,7 @@ namespace Sillet.App.ViewModels
         private void RefreshNav()
         {
             NavItems.Clear();
-            foreach (var row in Rows.Where(r => r.IsEnabled))
+            foreach (var row in Rows.Where(r => r.IsEnabled && (!r.Manifest.IsProgram || ProgramsSupported)))
             {
                 if (row.Manifest.IsProgram && !runtimes.ContainsKey(row.Manifest.Id)) runtimes[row.Manifest.Id] = new PluginRuntime(main, row.Manifest);
                 if (row.HasShortcut) NavItems.Add(new AddonNavItem(main, row.Manifest.ShortcutTitle, row.Manifest.ShortcutGlyph, row.Manifest.ShortcutUrl, null));
@@ -496,6 +508,7 @@ namespace Sillet.App.ViewModels
                     NavItems.Add(new AddonNavItem(main, page.Title, page.Glyph, null, page));
                 }
             }
+            Raise(nameof(HasPages));
         }
     }
 }

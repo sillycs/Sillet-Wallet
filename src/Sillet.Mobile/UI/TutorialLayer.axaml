@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:Sillet.Mobile.UI"
+             x:Class="Sillet.Mobile.UI.TutorialLayer"
+             IsHitTestVisible="{Binding IsActive}">
+    <Panel>
+        <Panel IsVisible="{Binding IsOffer}" Background="#99000000">
+            <Border Classes="card" Margin="24" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="22,18,22,22">
+                <StackPanel Spacing="8">
+                    <ui:BlobSprite Scale="3" Pose="talk" HorizontalAlignment="Center" />
+                    <TextBlock Text="{ui:Tr 'Want a quick tour?'}" Classes="title" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{ui:Tr 'Blob can show you around Sillet in about a minute. You can skip it and watch it later from Settings'}" Classes="label" TextAlignment="Center" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,10,*" Margin="0,14,0,0">
+                        <Button Classes="secondary" Content="{ui:Tr 'Skip'}" Command="{Binding SkipCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        <Button Grid.Column="2" Classes="primary" Content="{ui:Tr 'Show me'}" Command="{Binding StartCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Panel>
+        <Panel x:Name="PlayingLayer" IsVisible="{Binding IsPlaying}">
+            <Rectangle x:Name="Dim" Fill="#59000000" Tapped="OnDimTapped" />
+            <Canvas x:Name="BlobCanvas" IsHitTestVisible="True">
+                <ui:BlobSprite x:Name="Blob" Scale="3.5" Pose="{Binding Pose}" Cursor="Hand" Tapped="OnBlobTapped" Vanished="OnBlobVanished" />
+            </Canvas>
+            <TextBlock x:Name="SubtitleText" FontFamily="Arial" FontSize="17" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"
+                       Margin="20,0,20,96" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsHitTestVisible="False" MinHeight="24">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="3" OffsetX="1" OffsetY="1" Opacity="0.9" />
+                </TextBlock.Effect>
+                <Run Text="{Binding Subtitle, Mode=OneWay}" /><Run Text="{Binding SubtitleRest, Mode=OneWay}" Foreground="Transparent" />
+            </TextBlock>
+        </Panel>
+    </Panel>
+</UserControl>

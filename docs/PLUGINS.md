@@ -76,7 +76,7 @@ Sillet shows the exact command and the permissions it asked for, and you have to
 ### Messages from Sillet to your program
 
 ```json
-{"type":"start","api":1,"version":"2.2.1","permissions":["activity"]}
+{"type":"start","api":1,"version":"2.2.2","permissions":["activity"]}
 {"type":"open","page":"main"}
 {"type":"click","page":"main","id":"refresh"}
 {"type":"response","id":1,"result":[]}

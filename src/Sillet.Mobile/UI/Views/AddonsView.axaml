@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:Sillet.Mobile.UI"
+             x:Class="Sillet.Mobile.UI.Views.AddonsView">
+    <ScrollViewer>
+        <StackPanel Margin="16,4,16,24" Spacing="12">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{ui:Tr 'Plugins'}" Classes="title" VerticalAlignment="Center" />
+                    <Border Classes="chip" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="{ui:Tr 'Small .sillet files from the community. They add shortcuts, pages and links to Sillet, and they never touch your keys, balances or sends'}"
+                           Classes="label" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,8,Auto">
+                <Button Classes="primary" Content="{ui:Tr 'Add from file'}" Command="{Binding ImportCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Button Grid.Column="2" Classes="secondary" Content="{ui:Tr 'Reload'}" Command="{Binding ReloadCommand}" />
+            </Grid>
+
+            <Border Classes="card" IsVisible="{Binding CanInstallRecap}">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{ui:Tr 'Activity recap'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Border Classes="chip">
+                            <TextBlock Text="{ui:Tr 'Featured'}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{ui:Tr 'A sidebar page that sums up your sends, receives, swaps, busiest days, coins and networks'}" Classes="caption" TextWrapping="Wrap" />
+                    <Button Classes="primary" Content="{ui:Tr 'Add'}" Command="{Binding InstallRecapCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="{Binding HasPages}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{ui:Tr 'Your plugin pages'}" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding NavItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Classes="secondary" Command="{Binding Command}" HorizontalAlignment="Stretch" Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="{Binding IsEmpty}">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                    <TextBlock Text="{ui:Tr 'No plugins yet'}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Text="{ui:Tr 'Press Add from file and pick a .sillet file, or drop one in the plugins folder and press Reload'}"
+                               Classes="caption" TextWrapping="Wrap" TextAlignment="Center" />
+                    <Button Classes="secondary" Content="{ui:Tr 'Copy an example'}" Command="{Binding CopyExampleCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="card" Margin="0,0,0,10">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}" VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding Initial}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="12,0,8,0" Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Version}" Classes="caption" IsVisible="{Binding HasVersion}" />
+                                            <TextBlock Text="{Binding Author}" Classes="caption" IsVisible="{Binding HasAuthor}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding StatusText}" Classes="caption" />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsEnabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Top" />
+                                </Grid>
+                                <TextBlock Text="{Binding Description}" Classes="label" TextWrapping="Wrap" />
+                                <TextBlock Text="{ui:Tr 'Program plugins only run on computers'}" Classes="warn" TextWrapping="Wrap" IsVisible="{Binding ProgramBlocked}" />
+                                <ItemsControl ItemsSource="{Binding Abilities}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Classes="chip" Margin="0,0,6,6">
+                                                <TextBlock Text="{Binding}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Links}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Classes="secondary" Content="{Binding Title}" FontSize="12.5" Margin="0,0,6,6"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.OpenLinkCommand}" CommandParameter="{Binding Url}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Classes="link" Content="{ui:Tr 'Remove'}" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

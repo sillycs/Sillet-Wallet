@@ -193,6 +193,7 @@ namespace Sillet.Droid
                 .Build();
             var poolIds = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
             var poolReady = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
+            var voiceStream = 0;
             pool.LoadComplete += (s, e) => { if (e.Status == 0) poolReady[e.SampleId] = true; };
             MobilePlatform.PreloadSound = (name, bytes) =>
             {
@@ -213,7 +214,10 @@ namespace Sillet.Droid
                     int id;
                     if (poolIds.TryGetValue(name, out id) && poolReady.ContainsKey(id))
                     {
-                        pool.Play(id, 1f, 1f, 1, 0, 1f);
+                        var isVoice = name.StartsWith("sfx_blobtalk");
+                        if (isVoice && voiceStream != 0) pool.Stop(voiceStream);
+                        var started = pool.Play(id, isVoice ? 0.7f : 1f, isVoice ? 0.7f : 1f, 1, 0, 1f);
+                        if (isVoice) voiceStream = started;
                         return;
                     }
                     var path = System.IO.Path.Combine(CacheDir.AbsolutePath, "snd-" + name + ".mp3");

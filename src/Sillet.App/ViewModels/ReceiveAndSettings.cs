@@ -298,11 +298,13 @@ namespace Sillet.App.ViewModels
             });
             RunInstallerCommand = new RelayCommand(() => _main.Ui.RunInstaller(false));
             ShowTutorialCommand = new RelayCommand(() => _main.Tutorial.Replay());
+            OpenAddonsCommand = new RelayCommand(() => _main.ShowAddons());
             TestInstallerCommand = new RelayCommand(() => _main.Ui.RunInstaller(true));
         }
 
         public RelayCommand RunInstallerCommand { get; }
         public RelayCommand ShowTutorialCommand { get; }
+        public RelayCommand OpenAddonsCommand { get; }
         public bool CanWatchTutorial
         {
             get { return TutorialViewModel.Supported; }

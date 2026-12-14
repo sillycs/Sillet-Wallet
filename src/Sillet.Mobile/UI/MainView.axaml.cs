@@ -23,6 +23,7 @@ namespace Sillet.Mobile.UI
         public MainView()
         {
             InitializeComponent();
+            TutorialHost.Lookup = name => this.FindControl<Control>(name);
             MobilePlatform.ScreenshotTaken += OnScreenshot;
             MobilePlatform.NotificationsAllowed += OnNotificationsAllowed;
             MobilePlatform.OpenTargetRequested += OnTargetRequested;
@@ -113,6 +114,8 @@ namespace Sillet.Mobile.UI
             if (page is TradeViewModel) return new TradeView();
             if (page is DonateViewModel) return new DonateView();
             if (page is WalletConnectViewModel) return new WalletConnectView();
+            if (page is AddonsViewModel) return new AddonsView();
+            if (page is AddonPageViewModel) return new AddonPageView();
             return new SoonView();
         }
 

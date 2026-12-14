@@ -92,6 +92,36 @@ namespace Sillet.Mobile.UI
         }
     }
 
+    public sealed class BackdropImageConverter : IValueConverter
+    {
+        private static string cachedKey;
+        private static Bitmap cachedBitmap;
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            var path = value as string;
+            if (string.IsNullOrEmpty(path)) return null;
+            try
+            {
+                if (!File.Exists(path)) return null;
+                var key = path + "|" + File.GetLastWriteTimeUtc(path).Ticks;
+                if (key == cachedKey && cachedBitmap != null) return cachedBitmap;
+                using (var stream = File.OpenRead(path)) cachedBitmap = Bitmap.DecodeToWidth(stream, 1080);
+                cachedKey = key;
+                return cachedBitmap;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is InvalidOperationException)
+            {
+                return null;
+            }
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return null;
+        }
+    }
+
     public sealed class AssetImageConverter : IValueConverter
     {
         private static readonly Dictionary<string, Bitmap> Cache = new Dictionary<string, Bitmap>();
