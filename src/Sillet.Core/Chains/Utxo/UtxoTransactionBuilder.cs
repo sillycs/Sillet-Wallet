@@ -169,6 +169,36 @@ namespace Sillet.Chains.Utxo
             return new SignedUtxoTransaction(raw, TxIdOf(raw));
         }
 
+        public static byte[] OutputsBlock(IList<TxOutput> outputs)
+        {
+            var writer = new Writer().VarInt((ulong)outputs.Count);
+            foreach (var output in outputs) writer.Output(output);
+            return writer.ToArray();
+        }
+
+        public static byte[] OutpointBytes(Utxo input)
+        {
+            return new Writer().Outpoint(input).ToArray();
+        }
+
+        public static SignedUtxoTransaction Assemble(IList<Utxo> inputs, IList<TxOutput> outputs, uint version, uint sequence,
+            uint lockTime, IList<byte[]> signatures, byte[] publicKey, bool segwit)
+        {
+            if (segwit)
+            {
+                var witnesses = new List<byte[][]>();
+                foreach (var signature in signatures) witnesses.Add(new[] { signature, publicKey });
+                var noWitness = Serialize(inputs, outputs, version, sequence, lockTime, i => Bytes.Empty, null);
+                var full = Serialize(inputs, outputs, version, sequence, lockTime, i => Bytes.Empty, witnesses);
+                return new SignedUtxoTransaction(full, TxIdOf(noWitness));
+            }
+            var scripts = new byte[inputs.Count][];
+            for (int i = 0; i < inputs.Count; i++)
+                scripts[i] = Bytes.Concat(new[] { (byte)signatures[i].Length }, signatures[i], new[] { (byte)publicKey.Length }, publicKey);
+            var raw = Serialize(inputs, outputs, version, sequence, lockTime, j => scripts[j], null);
+            return new SignedUtxoTransaction(raw, TxIdOf(raw));
+        }
+
         private static byte[] Serialize(IList<Utxo> inputs, IList<TxOutput> outputs, uint version, uint sequence,
             uint lockTime, Func<int, byte[]> scriptSig, List<byte[][]> witnesses)
         {

@@ -8,10 +8,23 @@ using System.Threading.Tasks;
 using Sillet.Core;
 using Sillet.Crypto;
 using Sillet.Encoding;
+using Sillet.Hardware;
 using Sillet.Net;
 
 namespace Sillet.Chains.Cosmos
 {
+    internal sealed class CosmosPending
+    {
+        public string Destination;
+        public ulong Amount;
+        public string Memo;
+        public ulong Sequence;
+        public ulong AccountNumber;
+        public string ChainId;
+        public ulong Fee;
+        public ulong Gas;
+    }
+
     public static class Proto
     {
         public static byte[] Varint(ulong value)
@@ -123,11 +136,44 @@ namespace Sillet.Chains.Cosmos
             return body;
         }
 
-        public static byte[] BuildAuthInfo(byte[] publicKey, ulong sequence, ulong feeAmount, ulong gasLimit)
+        private static string JsonText(string text)
+        {
+            var builder = new System.Text.StringBuilder("\"");
+            foreach (var letter in text)
+            {
+                switch (letter)
+                {
+                    case '"': builder.Append("\\\""); break;
+                    case '\\': builder.Append("\\\\"); break;
+                    case '<': builder.Append("\\u003c"); break;
+                    case '>': builder.Append("\\u003e"); break;
+                    case '&': builder.Append("\\u0026"); break;
+                    case '\n': builder.Append("\\n"); break;
+                    case '\r': builder.Append("\\r"); break;
+                    case '\t': builder.Append("\\t"); break;
+                    default:
+                        if (letter < 0x20) builder.Append("\\u" + ((int)letter).ToString("x4"));
+                        else builder.Append(letter);
+                        break;
+                }
+            }
+            builder.Append('"');
+            return builder.ToString();
+        }
+
+        public static string AminoSignDoc(string chainId, ulong accountNumber, ulong sequence, ulong fee, ulong gas, string from, string to, ulong amount, string memo)
+        {
+            return "{\"account_number\":\"" + accountNumber + "\",\"chain_id\":" + JsonText(chainId) +
+                   ",\"fee\":{\"amount\":[{\"amount\":\"" + fee + "\",\"denom\":\"uatom\"}],\"gas\":\"" + gas + "\"},\"memo\":" + JsonText(memo ?? "") +
+                   ",\"msgs\":[{\"type\":\"cosmos-sdk/MsgSend\",\"value\":{\"amount\":[{\"amount\":\"" + amount + "\",\"denom\":\"uatom\"}],\"from_address\":" + JsonText(from) +
+                   ",\"to_address\":" + JsonText(to) + "}}],\"sequence\":\"" + sequence + "\"}";
+        }
+
+        public static byte[] BuildAuthInfo(byte[] publicKey, ulong sequence, ulong feeAmount, ulong gasLimit, ulong signMode = 1)
         {
             var key = Proto.Bytes(1, publicKey);
             var keyAny = Encoding.Bytes.Concat(Proto.String(1, "/cosmos.crypto.secp256k1.PubKey"), Proto.Bytes(2, key));
-            var single = Proto.UInt(1, 1);
+            var single = Proto.UInt(1, signMode);
             var mode = Proto.Bytes(1, single);
             var signer = Encoding.Bytes.Concat(Proto.Bytes(1, keyAny), Proto.Bytes(2, mode), sequence == 0 ? new byte[0] : Proto.UInt(3, sequence));
             var coin = Encoding.Bytes.Concat(Proto.String(1, "uatom"), Proto.String(2, feeAmount.ToString()));
@@ -144,6 +190,7 @@ namespace Sillet.Chains.Cosmos
         {
             string destination, memo;
             if (!TrySplit(to, out destination, out memo)) throw new WalletException("The recipient address is not valid for Cosmos Hub");
+            if (IsWatchOnly && !CanSignOnDevice) throw new WalletException("This network can't be signed with your hardware wallet here yet. Send from your hardware wallet app");
             var raw = CheckTransfer(asset, destination, amount, sendMax);
             ulong accountNumber = 0, sequence = 0;
             try
@@ -169,6 +216,23 @@ namespace Sillet.Chains.Cosmos
             if (send <= 0) throw new WalletException("You do not have enough ATOM to send");
             if (send + fee > balance) throw Insufficient(Native, send + fee, balance);
 
+            if (IsWatchOnly)
+            {
+                var pending = new PreparedTransfer
+                {
+                    Chain = this,
+                    Asset = asset,
+                    To = destination,
+                    Amount = Units.FromRaw(send, 6),
+                    Fee = Units.FromRaw(fee, 6),
+                    FeeAsset = Native,
+                    TxId = null,
+                    Payload = new CosmosPending { Destination = destination, Amount = (ulong)send, Memo = memo, Sequence = sequence, AccountNumber = accountNumber, ChainId = chainId, Fee = fee, Gas = gasLimit },
+                };
+                pending.Notes.Add("Confirm the payment on your Ledger");
+                return pending;
+            }
+
             var body = BuildTxBody(Address, destination, (ulong)send, memo);
             var publicKey = Secp256k1.PublicKey(Key, true);
             var authInfo = BuildAuthInfo(publicKey, sequence, fee, gasLimit);
@@ -190,8 +254,43 @@ namespace Sillet.Chains.Cosmos
             };
         }
 
+        public override bool SupportsDeviceSigning { get { return true; } }
+
+        private async Task<byte[]> SignOnLedgerAsync(CosmosPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenLedgerAsync())
+                {
+                    var found = await LedgerCosmos.GetAddressAsync(device, LedgerCosmos.DefaultPath, "cosmos", ct);
+                    if (found.Address != Address) throw new WalletException("This Ledger has a different Cosmos Hub address than this wallet");
+                    var publicKey = found.PublicKey;
+                    var message = System.Text.Encoding.UTF8.GetBytes(AminoSignDoc(pending.ChainId, pending.AccountNumber, pending.Sequence, pending.Fee, pending.Gas, Address, pending.Destination, pending.Amount, pending.Memo));
+                    var der = await LedgerCosmos.SignAsync(device, LedgerCosmos.DefaultPath, message, ct);
+                    byte[] r, s;
+                    LedgerKeys.SplitDer(der, out r, out s);
+                    if (!Secp256k1.Verifies(Hashes.Sha256(message), r, s, publicKey))
+                        throw new WalletException("The Ledger signed something different from what Sillet showed. Nothing was sent");
+                    var body = BuildTxBody(Address, pending.Destination, pending.Amount, pending.Memo);
+                    var authInfo = BuildAuthInfo(publicKey, pending.Sequence, pending.Fee, pending.Gas, 127);
+                    return Bytes.Concat(Proto.Bytes(1, body), Proto.Bytes(2, authInfo), Proto.Bytes(3, Bytes.Concat(r, s)));
+                }
+            }
+            catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
         protected override async Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
         {
+            var pending = transfer.Payload as CosmosPending;
+            if (pending != null)
+            {
+                var txRaw = await SignOnLedgerAsync(pending, ct);
+                transfer.TxId = Hex.Encode(Hashes.Sha256(txRaw)).ToUpperInvariant();
+                transfer.Payload = Convert.ToBase64String(txRaw);
+            }
             var result = await _api.PostAsync("/cosmos/tx/v1beta1/txs", new { tx_bytes = (string)transfer.Payload, mode = "BROADCAST_MODE_SYNC" }, ct);
             var response = result["tx_response"];
             if (response["code"].AsInt() != 0) throw new WalletException("The network rejected the transaction: " + response["raw_log"].AsString());

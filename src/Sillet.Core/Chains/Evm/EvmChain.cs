@@ -26,6 +26,8 @@ namespace Sillet.Chains.Evm
 
         public override bool SupportsDeviceSigning { get { return true; } }
 
+        public override bool SupportsTrezorSigning { get { return true; } }
+
         public abstract long ChainId { get; }
         protected abstract string[] RpcUrls { get; }
         protected abstract string ExplorerBase { get; }
@@ -311,7 +313,7 @@ namespace Sillet.Chains.Evm
                 TxId = signed == null ? null : "0x" + Hex.Encode(Hashes.Keccak256(signed)),
                 Payload = signed != null ? (object)signed : unsigned,
             };
-            if (signed == null) transfer.Notes.Add("Confirm the payment on your Ledger");
+            if (signed == null) transfer.Notes.Add(UsesTrezor ? "Confirm the payment on your Trezor" : "Confirm the payment on your Ledger");
             transfer.Notes.AddRange(notes);
             return transfer;
         }
@@ -468,7 +470,7 @@ namespace Sillet.Chains.Evm
             byte[] signed;
             if (pending != null)
             {
-                signed = await SignOnLedgerAsync(pending, ct);
+                signed = UsesTrezor ? await SignOnTrezorAsync(pending, ct) : await SignOnLedgerAsync(pending, ct);
                 transfer.TxId = "0x" + Hex.Encode(Hashes.Keccak256(signed));
             }
             else
@@ -508,6 +510,28 @@ namespace Sillet.Chains.Evm
                 }
             }
             catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
+        private async Task<byte[]> SignOnTrezorAsync(EvmTransaction tx, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenTrezorAsync(ct))
+                {
+                    var found = await TrezorEthereum.GetAddressAsync(device, TrezorEthereum.DefaultPath, ct);
+                    if (!string.Equals(found, Address, StringComparison.OrdinalIgnoreCase))
+                        throw new WalletException("This Trezor has a different Ethereum address than this wallet");
+                    var signature = await TrezorEthereum.SignAsync(device, TrezorEthereum.DefaultPath, tx, ct);
+                    var recovered = Secp256k1.Recover(Hashes.Keccak256(tx.SigningPayload()), new Org.BouncyCastle.Math.BigInteger(1, signature.R), new Org.BouncyCastle.Math.BigInteger(1, signature.S), signature.RecoveryId);
+                    if (recovered == null || !string.Equals(EvmAddress.FromPublicKey(recovered), Address, StringComparison.OrdinalIgnoreCase))
+                        throw new WalletException("The Trezor signed something different from what Sillet showed. Nothing was sent");
+                    return tx.WithSignature(signature);
+                }
+            }
+            catch (TrezorException e)
             {
                 throw new WalletException(e.Message);
             }

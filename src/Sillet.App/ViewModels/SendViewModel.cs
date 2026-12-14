@@ -83,8 +83,8 @@ namespace Sillet.App.ViewModels
             MaxCommand = new RelayCommand(() =>
             {
                 if (SelectedAsset == null) return;
-                _amountText = AmountInFiat ? FiatText(SelectedAsset.Balance * SelectedAsset.Price) : Formatters.Crypto(SelectedAsset.Balance);
                 _useMax = true;
+                _amountText = MaxAmountText();
                 Raise(nameof(AmountText), nameof(UseMax), nameof(FiatEquivalentText));
                 ReviewCommand.Refresh();
             });
@@ -479,6 +479,12 @@ namespace Sillet.App.ViewModels
             return Math.Round(value, 2).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        private string MaxAmountText()
+        {
+            if (_main.HideBalances) return Formatters.Hidden;
+            return AmountInFiat ? FiatText(SelectedAsset.Balance * SelectedAsset.Price) : Formatters.Crypto(SelectedAsset.Balance);
+        }
+
         private void ToggleAmountMode()
         {
             if (!CanToggleAmountMode) return;
@@ -487,7 +493,7 @@ namespace Sillet.App.ViewModels
             if (!_useMax && crypto > 0)
                 _amountText = _amountInFiat ? FiatText(crypto * SelectedAsset.Price) : Formatters.Crypto(crypto);
             else if (_useMax)
-                _amountText = _amountInFiat ? FiatText(SelectedAsset.Balance * SelectedAsset.Price) : Formatters.Crypto(SelectedAsset.Balance);
+                _amountText = MaxAmountText();
             Raise(nameof(AmountText), nameof(AmountInFiat), nameof(AmountUnit), nameof(OtherUnit), nameof(FiatEquivalentText));
             ReviewCommand.Refresh();
         }
@@ -514,6 +520,7 @@ namespace Sillet.App.ViewModels
             get
             {
                 if (SelectedAsset == null || SelectedAsset.Price == 0) return "";
+                if (UseMax && _main.HideBalances) return Formatters.Hidden;
                 var text = AmountInFiat
                     ? "≈ " + Formatters.Crypto(Amount) + " " + SelectedAsset.Symbol
                     : "≈ " + Formatters.Fiat(Amount * SelectedAsset.Price, _main.Currency);
@@ -820,6 +827,11 @@ namespace Sillet.App.ViewModels
 
         private void OnDataChanged()
         {
+            if (_useMax && SelectedAsset != null)
+            {
+                _amountText = MaxAmountText();
+                Raise(nameof(AmountText), nameof(FiatEquivalentText));
+            }
             if (Step != 0) return;
             foreach (var c in _allCoins) c.UpdateTexts(_main.Currency, _main.HideBalances);
             var ordered = _allCoins
@@ -937,7 +949,7 @@ namespace Sillet.App.ViewModels
                     return;
                 }
             }
-            if (_main.Wallet.IsWatchOnly) _main.ShowToast(Loc.T("Confirm the payment on your Ledger"));
+            if (_main.Wallet.IsWatchOnly) _main.ShowToast(Loc.T(SelectedAsset.Chain is Sillet.Core.ChainBase deviceChain && deviceChain.UsesTrezor ? "Confirm the payment on your Trezor" : "Confirm the payment on your Ledger"));
             try
             {
                 _result = await SelectedAsset.Chain.BroadcastAsync(_prepared);

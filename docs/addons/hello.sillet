@@ -1,0 +1,9 @@
+{
+  "id": "hello-sillet",
+  "name": "Hello Sillet",
+  "version": "1.0.0",
+  "author": "you",
+  "description": "A shortcut to your favorite site in the sidebar",
+  "shortcut": { "title": "My site", "glyph": "\uE774", "url": "https://example.com" },
+  "links": [ { "title": "Docs", "url": "https://example.com/docs" } ]
+}

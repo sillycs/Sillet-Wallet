@@ -1,0 +1,8 @@
+{
+  "id": "activity-recap",
+  "name": "Activity recap",
+  "version": "1.0.0",
+  "author": "Raton team",
+  "description": "A page in the sidebar that sums up everything you did with this wallet: sends, receives, swaps, busiest days, coins and networks",
+  "pages": [ { "title": "My recap", "glyph": "", "widget": "activity-recap" } ]
+}

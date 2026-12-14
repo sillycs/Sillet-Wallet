@@ -38,6 +38,18 @@ namespace Sillet.App.ViewModels
             Wallet = NewWallet(Profiles.VaultPath(Profiles.Active));
             Market = new MarketService();
             Settings = AppSettings.Load();
+            Tutorial = new TutorialViewModel(this);
+            var seasonTheme = ThemeCatalog.Seasonal;
+            if (seasonTheme != null)
+            {
+                var seasonMark = seasonTheme.Key + DateTime.Now.Year;
+                if (Settings.SeasonSeen != seasonMark)
+                {
+                    Settings.Theme = seasonTheme.Key;
+                    Settings.SeasonSeen = seasonMark;
+                    Settings.Save();
+                }
+            }
             Sounds.Enabled = () => Settings.SoundsOn;
             Performance.LiteSource = () => Settings.LiteMode;
             Lookup.WalletIcon = ThemeCatalog.Get(Settings.Theme).Key == "light" ? "walleticonblack" : "walleticonwhite";
@@ -88,8 +100,10 @@ namespace Sillet.App.ViewModels
                 var key = p as string;
                 if (key != null && IsUnlocked && NavItems.Any(n => n.Key == key)) Navigate(key);
             });
+            CloseAnnouncementCommand = new RelayCommand(() => CloseAnnouncement());
+            OpenAnnouncementCommand = new RelayCommand(() => OpenAnnouncement());
             _lastActivity = DateTime.UtcNow;
-            Ui.ApplyTheme(ThemeCatalog.Get(Settings.Theme).Colors);
+            ApplyCurrentTheme();
             AllAssets = new List<AssetItem>();
             MarketCoins = new MarketCoin[0];
             DialogTitle = "";
@@ -110,6 +124,7 @@ namespace Sillet.App.ViewModels
             LockCommand = new RelayCommand(Lock);
             DonateCommand = new RelayCommand(ShowDonate);
             WalletConnectCommand = new RelayCommand(ShowWalletConnect);
+            AddonsCommand = new RelayCommand(() => ShowAddons());
             DismissToastCommand = new RelayCommand(() => IsToastVisible = false);
             ToggleSupportCommand = new RelayCommand(() => IsSupportOpen = !IsSupportOpen);
             SupportTelegramCommand = new RelayCommand(() => { IsSupportOpen = false; Ui.OpenUrl("https://t.me/sillycs"); });
@@ -119,7 +134,7 @@ namespace Sillet.App.ViewModels
             OpenRatonCommand = new RelayCommand(() => Ui.OpenUrl("https://raton.fun"));
             OpenAlternativeCommand = new RelayCommand(() => Ui.OpenUrl("https://alternative.me/crypto/fear-and-greed-index/"));
             OpenCoinGeckoCommand = new RelayCommand(() => Ui.OpenUrl("https://www.coingecko.com"));
-            DialogConfirmCommand = new RelayCommand(() => CloseDialog(true));
+            DialogConfirmCommand = new RelayCommand(() => CloseDialog(true), () => DialogTypingMatches);
             DialogCancelCommand = new RelayCommand(() => CloseDialog(false));
 
             ShowStart();
@@ -141,6 +156,7 @@ namespace Sillet.App.ViewModels
         {
             var wallet = new WalletManager(vaultPath);
             wallet.LedgerConnect = () => Ui.ConnectLedgerAsync();
+            wallet.TrezorConnect = () => Ui.ConnectTrezorAsync();
             return wallet;
         }
 
@@ -284,11 +300,11 @@ namespace Sillet.App.ViewModels
             ShowStart();
         }
 
-        public void OpenWatchProfile(string name, IDictionary<string, string> addresses)
+        public void OpenWatchProfile(string name, IDictionary<string, string> addresses, string device = null)
         {
-            var profile = Profiles.NewWatch(name, addresses);
-            var wallet = new WalletManager(Profiles.VaultPath(profile));
-            wallet.OpenWatch(profile.Watch);
+            var profile = Profiles.NewWatch(name, addresses, device);
+            var wallet = NewWallet(Profiles.VaultPath(profile));
+            wallet.OpenWatch(profile.Watch, profile.Device);
             Profiles.Add(profile);
             Profiles.SetActive(profile);
             Wallet = wallet;
@@ -301,7 +317,7 @@ namespace Sillet.App.ViewModels
         {
             var profile = Profiles.Active;
             if (profile == null || !profile.IsWatch) return;
-            Wallet.OpenWatch(profile.Watch);
+            Wallet.OpenWatch(profile.Watch, profile.Device);
             OnUnlocked();
         }
 
@@ -349,6 +365,7 @@ namespace Sillet.App.ViewModels
         }
         public MarketService Market { get; }
         public AppSettings Settings { get; }
+        public TutorialViewModel Tutorial { get; }
         public NewsService News { get; }
         public HistoryStore History { get; }
         public ContactStore Contacts { get; }
@@ -456,12 +473,17 @@ namespace Sillet.App.ViewModels
 
         public void Notify(string kind, string title, string message, string target)
         {
+            Notify(kind, title, message, target, false);
+        }
+
+        public void Notify(string kind, string title, string message, string target, bool silent)
+        {
             if (kind == "payment") Sounds.Play(title == Loc.T("Payment failed") ? Sounds.Error : Sounds.Payment);
             if (!Settings.NotificationsOn) return;
             Notifications.Add(kind, title, message, target, DateTime.UtcNow);
             if (IsNotificationsOpen) RebuildNotifications(true);
             else Raise(nameof(UnreadCount), nameof(HasUnread), nameof(HasNotifications));
-            if (Settings.PushNotifications) Ui.ShowSystemNotification(title, message, kind);
+            if (Settings.PushNotifications && !silent) Ui.ShowSystemNotification(title, message, kind);
         }
 
         private void OnWatcherReceived()
@@ -528,9 +550,74 @@ namespace Sillet.App.ViewModels
                 return;
             }
             var fresh = Notifications.DetectNews(news);
-            if (!Settings.NotifyNews) return;
+            PickAnnouncement(news);
             foreach (var n in fresh.Skip(Math.Max(0, fresh.Count - 3)))
-                Notify("news", n.HasTitle ? n.Title : Loc.F("News from {0}", n.Author), n.Description, n.HasUrl ? n.Url : "home");
+            {
+                if (!Settings.NotifyNews && n.PriorityRank < 2) continue;
+                Notify(n.NotifyKind, n.HasTitle ? n.Title : Loc.F("News from {0}", n.Author), n.Description, n.HasUrl ? n.Url : "home", n.PriorityRank == 0);
+            }
+        }
+
+        private bool closePromptOpen;
+        private string farewellText;
+
+        public bool IsClosePromptOpen
+        {
+            get { return closePromptOpen; }
+            set { Set(ref closePromptOpen, value); }
+        }
+
+        public string FarewellText
+        {
+            get { return farewellText; }
+            set
+            {
+                if (Set(ref farewellText, value)) Raise(nameof(IsFarewell));
+            }
+        }
+
+        public bool IsFarewell => !string.IsNullOrEmpty(farewellText);
+
+        private NewsItem announcement;
+
+        public NewsItem Announcement => announcement;
+        public bool HasAnnouncement => announcement != null;
+        public RelayCommand CloseAnnouncementCommand { get; private set; }
+        public RelayCommand OpenAnnouncementCommand { get; private set; }
+
+        private string[] ClosedNewsIds()
+        {
+            return (Settings.ClosedNews ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        private void PickAnnouncement(IEnumerable<NewsItem> news)
+        {
+            var closed = ClosedNewsIds();
+            var pick = news
+                .Where(n => n.Fullscreen && !n.IsExpired(DateTime.Now) && !closed.Contains(n.Id))
+                .OrderByDescending(n => n.PriorityRank)
+                .FirstOrDefault();
+            if (ReferenceEquals(pick, announcement)) return;
+            announcement = pick;
+            Raise(nameof(Announcement), nameof(HasAnnouncement));
+        }
+
+        private void CloseAnnouncement()
+        {
+            var current = announcement;
+            if (current == null) return;
+            var ids = ClosedNewsIds().ToList();
+            if (!ids.Contains(current.Id)) ids.Add(current.Id);
+            Settings.ClosedNews = string.Join(",", ids.Skip(Math.Max(0, ids.Count - 50)));
+            Settings.Save();
+            announcement = null;
+            Raise(nameof(Announcement), nameof(HasAnnouncement));
+        }
+
+        private void OpenAnnouncement()
+        {
+            var current = announcement;
+            if (current != null && current.HasUrl) Ui.OpenUrl(current.Url);
         }
 
         public void CheckBitcoin()
@@ -554,7 +641,11 @@ namespace Sillet.App.ViewModels
             get { return _currentPage; }
             private set
             {
-                if (Set(ref _currentPage, value)) Raise(nameof(IsDonatePage), nameof(IsWalletConnectPage));
+                if (Set(ref _currentPage, value))
+                {
+                    Raise(nameof(IsDonatePage), nameof(IsWalletConnectPage), nameof(IsAddonsPage));
+                    if (addons != null) addons.RefreshCurrent();
+                }
             }
         }
 
@@ -647,6 +738,34 @@ namespace Sillet.App.ViewModels
         public RelayCommand DonateCommand { get; }
         public DonateViewModel Donate { get; private set; }
         public bool IsDonatePage => _currentPage != null && _currentPage == Donate;
+
+        public RelayCommand AddonsCommand { get; }
+        private AddonsViewModel addons;
+
+        public AddonsViewModel Addons
+        {
+            get { return addons ?? (addons = new AddonsViewModel(this)); }
+        }
+
+        public bool IsAddonsPage => _currentPage != null && _currentPage == addons;
+
+        public void ShowAddons()
+        {
+            if (!IsUnlocked) return;
+            Addons.Reload();
+            _selectedNav = null;
+            Raise(nameof(SelectedNav));
+            CurrentPage = Addons;
+        }
+
+        public void ShowAddonPage(IAddonPage page)
+        {
+            if (!IsUnlocked || page == null) return;
+            page.Opened();
+            _selectedNav = null;
+            Raise(nameof(SelectedNav));
+            CurrentPage = page;
+        }
 
         public RelayCommand WalletConnectCommand { get; }
         public WalletConnectViewModel WalletConnect { get; private set; }
@@ -795,6 +914,7 @@ namespace Sillet.App.ViewModels
             _unlockBlockedUntil = DateTime.MinValue;
             BuildPages();
             IsUnlocked = true;
+            Addons.Reload();
             AuthPage = null;
             Sounds.Play(Sounds.Unlocked);
             var runVersion = AppInfo.CurrentVersion;
@@ -816,6 +936,7 @@ namespace Sillet.App.ViewModels
             StartIdleWatch();
             RemindBackup();
             var ignoredUpdate = CheckUpdateAsync();
+            Tutorial.OfferSoon();
             if (failed > 0)
             {
                 var ignoredWarning = ConfirmAsync(Loc.T("Wrong password attempts"),
@@ -898,6 +1019,42 @@ namespace Sillet.App.ViewModels
             ShowToast(Loc.F("Switched to {0}", ActiveAccountName));
         }
 
+        public async Task RemoveAccountAsync(int index)
+        {
+            if (Accounts == null || Wallet.IsWatchOnly || index == 0 || !Accounts.Indexes.Contains(index)) return;
+            var name = Accounts.Name(index);
+            var funds = CheckFunds(index);
+            if (funds == false)
+            {
+                if (!await ConfirmAsync(Loc.F("Remove {0}", name), Loc.T("Only the account is taken off this list. Its addresses are still yours, and adding an account again brings it back"), Loc.T("Remove"), true)) return;
+            }
+            else
+            {
+                var title = funds == true ? Loc.F("{0} still has funds", name) : Loc.F("{0} may still have funds", name);
+                var body = funds == true
+                    ? Loc.T("Send everything to another account first. If you continue anyway, the funds stay on its addresses and you will need to add the account again to reach them")
+                    : Loc.T("Sillet could not confirm this account is empty. Switch to it and let the balances load, or continue and add the account again later if you need to reach it");
+                if (!await ConfirmAsync(title, body, Loc.T("Continue"), false)) return;
+                if (!await ConfirmAsync(Loc.F("Remove {0}", name), Loc.T("Only the account is taken off this list. Its addresses are still yours, and adding an account again brings it back"), Loc.T("Remove anyway"), true, name)) return;
+            }
+            if (Accounts.Active == index) SwitchAccount(0);
+            Sillet.Storage.AvatarStore.Remove(AccountPhotoKey(index));
+            Accounts.Remove(index);
+            if (SettingsPage != null) SettingsPage.ReloadAccounts();
+            NotifyAccountChanged();
+            ShowToast(Loc.F("{0} removed", name));
+        }
+
+        private bool? CheckFunds(int index)
+        {
+            if (Accounts.Active == index && AllAssets != null && AllAssets.Count > 0)
+            {
+                if (AllAssets.Any(a => a.HasBalance)) return true;
+                if (AllAssets.All(a => a.BalanceLoaded && a.BalanceError == null)) return false;
+            }
+            return Accounts.HasFunds(index);
+        }
+
         private void BuildPages()
         {
             AllAssets = Wallet.Chains.SelectMany(c => c.Assets.Select(a => new AssetItem(c, a))).ToList();
@@ -914,6 +1071,7 @@ namespace Sillet.App.ViewModels
             if (_pendingWcLink != null) { var link = _pendingWcLink; _pendingWcLink = null; OpenWalletConnectLink(link); }
             if (_pendingSend != null) { var pending = _pendingSend; _pendingSend = null; OpenSendLink(pending); }
             Raise(nameof(Home), nameof(Markets), nameof(Send), nameof(Receive), nameof(Activity), nameof(Trade), nameof(SettingsPage));
+            if (IsUnlocked) Addons.Reload();
         }
 
         private void RemindBackup()
@@ -943,6 +1101,8 @@ namespace Sillet.App.ViewModels
         {
             if (_autoRefresh != null) _autoRefresh.Cancel();
             if (_idleWatch != null) _idleWatch.Cancel();
+            if (addons != null) addons.StopPrograms();
+            Tutorial.Stop();
             DataChanged = null;
             CloseDialog(false);
             IsNotificationsOpen = false;
@@ -1030,17 +1190,119 @@ namespace Sillet.App.ViewModels
             set
             {
                 var theme = ThemeCatalog.Find(value);
-                if (theme == null || theme.Key == Theme) return;
+                if (theme == null || ThemeCatalog.ForcedNow != null) return;
+                if (ThemeCatalog.Preview != null) ThemeCatalog.Preview = null;
+                if (theme.Key == Theme && Settings.Theme == theme.Key) return;
                 Settings.Theme = theme.Key;
                 Settings.Save();
-                Ui.ApplyTheme(theme.Colors);
+                ApplyCurrentTheme();
                 Lookup.WalletIcon = WalletIconName;
-                Raise(nameof(Theme), nameof(LogoName), nameof(WalletIconName), nameof(TelegramIconName), nameof(DiscordIconName));
+                Raise(nameof(Theme), nameof(LogoName), nameof(WalletIconName), nameof(TelegramIconName), nameof(DiscordIconName), nameof(IsPreviewingTheme),
+                    nameof(HasBackdropImage), nameof(ShowFlagBackdrop), nameof(ShowLogoBackdrop), nameof(HasBackdrop), nameof(Palette),
+                    nameof(BackdropOpacity), nameof(BackdropDimText), nameof(ShowManualDim));
                 RaiseDataChanged();
+                if (SettingsPage != null) SettingsPage.SyncThemes();
             }
         }
 
         public string[] Palette => ThemeCatalog.Get(Settings.Theme).Palette;
+
+        private int[] wallpaperTone;
+        private string wallpaperToneSource;
+
+        public string BackdropPath => Sillet.Storage.AvatarStore.PathFor("backdrop");
+        public bool HasStoredBackdrop => BackdropPath != null;
+        private string ThemeBackdrop => ThemeCatalog.Get(Settings.Theme).Backdrop;
+        public bool HasBackdropImage => HasStoredBackdrop && ThemeBackdrop == null;
+        public bool ShowFlagBackdrop => ThemeBackdrop == "flag";
+        public bool ShowLogoBackdrop => ThemeBackdrop == "logo";
+        public bool HasBackdrop => HasBackdropImage || ShowFlagBackdrop || ShowLogoBackdrop;
+        public int EffectiveDim
+        {
+            get
+            {
+                var automatic = Settings.SyncWallpaper && HasBackdropImage ? ThemeCatalog.AutoDim(ThemeCatalog.Get(Settings.Theme), CurrentTone()) : -1;
+                return automatic > 0 ? automatic : Settings.BackgroundDim;
+            }
+        }
+        public double BackdropOpacity => ShowLogoBackdrop ? 0.0 : EffectiveDim / 100.0;
+        public string BackdropDimText => EffectiveDim + "%";
+        public bool ShowManualDim => HasBackdropImage && !(Settings.SyncWallpaper && ThemeCatalog.AutoDim(ThemeCatalog.Get(Settings.Theme), CurrentTone()) > 0);
+
+        public bool SyncWallpaper
+        {
+            get { return Settings.SyncWallpaper; }
+            set
+            {
+                if (Settings.SyncWallpaper == value) return;
+                Settings.SyncWallpaper = value;
+                Settings.Save();
+                RaiseBackdrop();
+                Raise(nameof(SyncWallpaper));
+            }
+        }
+
+        private int[] CurrentTone()
+        {
+            if (!Settings.SyncWallpaper || !HasBackdropImage) return null;
+            var path = BackdropPath;
+            if (wallpaperToneSource != path)
+            {
+                wallpaperToneSource = path;
+                wallpaperTone = Ui.AverageColor(path);
+            }
+            return wallpaperTone;
+        }
+
+        private void ApplyCurrentTheme()
+        {
+            Ui.ApplyTheme(ThemeCatalog.Adjusted(ThemeCatalog.Get(Settings.Theme), HasBackdrop, CurrentTone()));
+        }
+
+        public async Task ChooseBackdropAsync()
+        {
+            var data = await Ui.PickBackdropAsync();
+            if (data == null) return;
+            if (!Sillet.Storage.AvatarStore.SaveBackdrop("backdrop", data))
+            {
+                Notify("security", Loc.T("Picture not saved"), Loc.T("Pick a PNG, JPEG or GIF smaller than 12 MB"), null);
+                return;
+            }
+            RaiseBackdrop();
+        }
+
+        public void RemoveBackdrop()
+        {
+            Sillet.Storage.AvatarStore.Remove("backdrop");
+            RaiseBackdrop();
+        }
+
+        public void NudgeBackdrop(int step)
+        {
+            Settings.BackgroundDim = Math.Max(40, Math.Min(95, Settings.BackgroundDim + step));
+            Settings.Save();
+            RaiseBackdrop();
+        }
+
+        public bool IsPreviewingTheme => ThemeCatalog.Preview != null;
+
+        public void PreviewTheme(string key)
+        {
+            ThemeCatalog.Preview = string.IsNullOrEmpty(key) ? null : key;
+            ApplyCurrentTheme();
+            Lookup.WalletIcon = WalletIconName;
+            Raise(nameof(Theme), nameof(LogoName), nameof(WalletIconName), nameof(TelegramIconName), nameof(DiscordIconName), nameof(IsPreviewingTheme), nameof(Palette));
+            RaiseBackdrop();
+            RaiseDataChanged();
+            if (SettingsPage != null) SettingsPage.SyncThemes();
+        }
+
+        private void RaiseBackdrop()
+        {
+            ApplyCurrentTheme();
+            Raise(nameof(BackdropPath), nameof(HasStoredBackdrop), nameof(HasBackdropImage), nameof(ShowFlagBackdrop), nameof(ShowLogoBackdrop), nameof(HasBackdrop),
+                nameof(BackdropOpacity), nameof(BackdropDimText), nameof(ShowManualDim));
+        }
 
         public string LogoName => Theme == "light" ? "silleticonblack" : "silleticon";
         public string WalletIconName => Theme == "light" ? "walleticonblack" : "walleticonwhite";
@@ -1237,6 +1499,12 @@ namespace Sillet.App.ViewModels
                 if (item != null) item.SetBalance(entry.Balance == null ? (decimal?)null : entry.Balance.Amount, entry.Error);
             }
             LastUpdate = DateTime.Now;
+            if (Accounts != null && !Wallet.IsWatchOnly)
+            {
+                var anyFunds = AllAssets.Any(a => a.HasBalance);
+                var everythingLoaded = portfolio.All(entry => entry.Error == null);
+                if (anyFunds || everythingLoaded) Accounts.RecordFunds(Accounts.Active, anyFunds);
+            }
             NotifyDataChanged();
             await CheckPaymentsAsync();
         }
@@ -1295,7 +1563,33 @@ namespace Sillet.App.ViewModels
         public RelayCommand DialogConfirmCommand { get; }
         public RelayCommand DialogCancelCommand { get; }
 
-        public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool danger = false)
+        private string dialogTyped = "";
+
+        public string DialogRequiredText { get; private set; }
+        public bool DialogNeedsTyping => !string.IsNullOrEmpty(DialogRequiredText);
+        public string DialogTypePrompt => DialogNeedsTyping ? Loc.F("Type {0} to continue", DialogRequiredText) : "";
+
+        public string DialogTyped
+        {
+            get { return dialogTyped; }
+            set
+            {
+                if (Set(ref dialogTyped, value ?? "")) RaiseTypingState();
+            }
+        }
+
+        public bool DialogTypingMatches
+        {
+            get { return !DialogNeedsTyping || string.Equals((dialogTyped ?? "").Trim(), DialogRequiredText, StringComparison.OrdinalIgnoreCase); }
+        }
+
+        private void RaiseTypingState()
+        {
+            Raise(nameof(DialogTypingMatches));
+            DialogConfirmCommand.Refresh();
+        }
+
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool danger = false, string requiredText = null)
         {
             if (_dialog != null) _dialog.TrySetResult(false);
             _dialog = new TaskCompletionSource<bool>();
@@ -1303,7 +1597,11 @@ namespace Sillet.App.ViewModels
             DialogMessage = Loc.T(message);
             DialogConfirmText = Loc.T(confirmText);
             DialogIsDanger = danger;
-            Raise(nameof(DialogTitle), nameof(DialogMessage), nameof(DialogConfirmText), nameof(DialogIsDanger));
+            DialogRequiredText = requiredText;
+            dialogTyped = "";
+            Raise(nameof(DialogTitle), nameof(DialogMessage), nameof(DialogConfirmText), nameof(DialogIsDanger),
+                nameof(DialogRequiredText), nameof(DialogNeedsTyping), nameof(DialogTypePrompt), nameof(DialogTyped));
+            RaiseTypingState();
             IsDialogOpen = true;
             return _dialog.Task;
         }

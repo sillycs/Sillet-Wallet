@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Sillet.Core;
 using Sillet.Crypto;
 using Sillet.Encoding;
+using Sillet.Hardware;
 using Sillet.Net;
 
 namespace Sillet.Chains.Sui
@@ -98,6 +99,11 @@ namespace Sillet.Chains.Sui
         }
     }
 
+    internal sealed class SuiPending
+    {
+        public byte[] Transaction;
+    }
+
     public sealed class SuiChain : ChainBase
     {
         private const string CoinType = "0x2::sui::SUI";
@@ -178,6 +184,7 @@ namespace Sillet.Chains.Sui
         public override async Task<PreparedTransfer> PrepareTransferAsync(Asset asset, string to, decimal amount, bool sendMax = false, CancellationToken ct = default(CancellationToken))
         {
             to = (to ?? "").Trim().ToLowerInvariant();
+            if (IsWatchOnly && !CanSignOnDevice) throw new WalletException("This network can't be signed with your hardware wallet here yet. Send from your hardware wallet app");
             var raw = CheckTransfer(asset, to, amount, sendMax);
             var coins = await CoinsAsync(ct);
             if (coins.Count == 0) throw new WalletException("You do not have any SUI");
@@ -221,13 +228,39 @@ namespace Sillet.Chains.Sui
                 Fee = Units.FromRaw(estimate, 9),
                 FeeAsset = Native,
                 TxId = digest,
-                Payload = new[] { Convert.ToBase64String(tx), SuiTransaction.Sign(Key, tx) },
+                Payload = IsWatchOnly ? (object)new SuiPending { Transaction = tx } : new[] { Convert.ToBase64String(tx), SuiTransaction.Sign(Key, tx) },
             };
+            if (IsWatchOnly) transfer.Notes.Add("Confirm the payment on your Ledger");
             return transfer;
+        }
+
+        public override bool SupportsDeviceSigning { get { return true; } }
+
+        private async Task<string[]> SignOnLedgerAsync(SuiPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenLedgerAsync())
+                {
+                    var found = await LedgerSui.GetAddressAsync(device, LedgerSui.DefaultPath, ct);
+                    if (!string.Equals(found.Address, Address, StringComparison.OrdinalIgnoreCase)) throw new WalletException("This Ledger has a different Sui address than this wallet");
+                    var signature = await LedgerSui.SignAsync(device, LedgerSui.DefaultPath, pending.Transaction, ct);
+                    var message = Hashes.Blake2b(Bytes.Concat(new byte[] { 0, 0, 0 }, pending.Transaction), 256);
+                    if (!Ed25519Keys.Verify(found.PublicKey, message, signature))
+                        throw new WalletException("The Ledger signed something different from what Sillet showed. Nothing was sent");
+                    return new[] { Convert.ToBase64String(pending.Transaction), Convert.ToBase64String(Bytes.Concat(new byte[] { 0x00 }, signature, found.PublicKey)) };
+                }
+            }
+            catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
         }
 
         protected override async Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
         {
+            var pending = transfer.Payload as SuiPending;
+            if (pending != null) transfer.Payload = await SignOnLedgerAsync(pending, ct);
             var payload = (string[])transfer.Payload;
             try
             {

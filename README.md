@@ -61,7 +61,8 @@ See [SECURITY.md](SECURITY.md) and [docs/ENDPOINTS.md](docs/ENDPOINTS.md) for th
 - Warning when you're sending to an address for the first time
 - Swap coins inside the app (Exolix, no account needed) and buy or sell through MoonPay, Ramp, Transak, Buda or Orionx
 - Several wallets and accounts from the same phrase, plus an optional BIP-39 passphrase
-- Watch-only mode for Ledger and Trezor addresses
+- Guided tour: a first-run offer where the mascot Blob walks through the app with typed subtitles and a talk sound per letter, shown once and replayable from Settings (desktop only)
+- Hardware wallets: Ledger (EVM, Solana, TRON, Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, XRP, TON, Sui, Cosmos Hub) and Trezor (EVM, Solana, XRP, Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, through Trezor Suite or Bridge) can sign payments, and watch-only mode tracks their addresses
 - Contacts, price alerts, favorites, fee speed, CSV export and encrypted backups
 - Rotating receive addresses for Bitcoin, Litecoin and Dogecoin
 - Notifications and a few little sounds (you can turn them off)

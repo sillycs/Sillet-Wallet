@@ -10,10 +10,21 @@ using System.Threading.Tasks;
 using Sillet.Core;
 using Sillet.Crypto;
 using Sillet.Encoding;
+using Sillet.Hardware;
 using Sillet.Net;
 
 namespace Sillet.Chains.Xrp
 {
+    internal sealed class XrpPending
+    {
+        public ulong Drops;
+        public ulong Fee;
+        public uint Sequence;
+        public uint? Tag;
+        public byte[] Destination;
+        public string DestinationText;
+    }
+
     public sealed class XrpChain : ChainBase
     {
         public static readonly Base58 Ripple = new Base58("rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz");
@@ -135,6 +146,7 @@ namespace Sillet.Chains.Xrp
             string destination;
             uint? tag;
             if (!TrySplitDestination(to, out destination, out tag)) throw new WalletException("The recipient address is not valid for XRP Ledger");
+            if (IsWatchOnly && !CanSignOnDevice) throw new WalletException("This network can't be signed with your hardware wallet here yet. Send from your hardware wallet app");
             var raw = CheckTransfer(asset, destination, amount, sendMax);
             var mine = await AccountAsync(Address, "current", ct);
             if (mine == null) throw new WalletException("Your XRP account is not active yet. Send at least 1 XRP to your address first");
@@ -181,11 +193,21 @@ namespace Sillet.Chains.Xrp
 
             uint sequence = data["Sequence"].AsUInt();
             uint ledgerIndex = (await CallAsync("ledger_current", new { }, ct))["ledger_current_index"].AsUInt();
-            var unsigned = Serialize((ulong)sendDrops, (ulong)fee, sequence, ledgerIndex + 20, tag, Secp256k1.PublicKey(Key, true), AccountId(Address), destinationId, null);
-            var hash = HashWithPrefix(new byte[] { 0x53, 0x54, 0x58, 0x00 }, unsigned);
-            var signature = Secp256k1.Sign(hash, Key).ToDer();
-            var blob = Serialize((ulong)sendDrops, (ulong)fee, sequence, ledgerIndex + 20, tag, Secp256k1.PublicKey(Key, true), AccountId(Address), destinationId, signature);
-            var txId = Hex.Encode(HashWithPrefix(new byte[] { 0x54, 0x58, 0x4E, 0x00 }, blob)).ToUpperInvariant();
+            string txId = null;
+            object payload;
+            if (IsWatchOnly)
+            {
+                payload = new XrpPending { Drops = (ulong)sendDrops, Fee = (ulong)fee, Sequence = sequence, Tag = tag, Destination = destinationId, DestinationText = destination };
+            }
+            else
+            {
+                var unsigned = Serialize((ulong)sendDrops, (ulong)fee, sequence, ledgerIndex + 20, tag, Secp256k1.PublicKey(Key, true), AccountId(Address), destinationId, null);
+                var hash = HashWithPrefix(new byte[] { 0x53, 0x54, 0x58, 0x00 }, unsigned);
+                var signature = Secp256k1.Sign(hash, Key).ToDer();
+                var blob = Serialize((ulong)sendDrops, (ulong)fee, sequence, ledgerIndex + 20, tag, Secp256k1.PublicKey(Key, true), AccountId(Address), destinationId, signature);
+                txId = Hex.Encode(HashWithPrefix(new byte[] { 0x54, 0x58, 0x4E, 0x00 }, blob)).ToUpperInvariant();
+                payload = Hex.Encode(blob).ToUpperInvariant();
+            }
 
             var transfer = new PreparedTransfer
             {
@@ -196,8 +218,9 @@ namespace Sillet.Chains.Xrp
                 Fee = Units.FromRaw(fee, 6),
                 FeeAsset = Native,
                 TxId = txId,
-                Payload = Hex.Encode(blob).ToUpperInvariant(),
+                Payload = payload,
             };
+            if (IsWatchOnly) transfer.Notes.Add(UsesTrezor ? "Confirm the payment on your Trezor" : "Confirm the payment on your Ledger");
             if (tag != null) transfer.Notes.Add("Destination tag " + tag.Value);
             transfer.Notes.Add("Confirm within about a minute; after that it expires");
             return transfer;
@@ -240,8 +263,76 @@ namespace Sillet.Chains.Xrp
             return bytes;
         }
 
+        public override bool SupportsDeviceSigning { get { return true; } }
+
+        public override bool SupportsTrezorSigning { get { return true; } }
+
+        private async Task<string[]> SignOnTrezorAsync(XrpPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenTrezorAsync(ct))
+                {
+                    var found = await TrezorRipple.GetAddressAsync(device, TrezorRipple.DefaultPath, ct);
+                    if (found != Address) throw new WalletException("This Trezor has a different XRP address than this wallet");
+                    uint ledgerIndex = (await CallAsync("ledger_current", new { }, ct))["ledger_current_index"].AsUInt();
+                    uint lastLedger = ledgerIndex + 20;
+                    var answer = await TrezorRipple.SignAsync(device, TrezorRipple.DefaultPath, pending.Drops, pending.Fee, 0x80000000u, pending.Sequence, lastLedger, pending.DestinationText, pending.Tag, ct);
+                    var der = answer[0];
+                    var publicKey = TrezorRipple.FindPublicKey(answer[1], AccountId(Address));
+                    if (publicKey == null) throw new WalletException("The Trezor signed with a key that does not belong to this wallet. Nothing was sent");
+                    var unsigned = Serialize(pending.Drops, pending.Fee, pending.Sequence, lastLedger, pending.Tag, publicKey, AccountId(Address), pending.Destination, null);
+                    byte[] r, s;
+                    LedgerKeys.SplitDer(der, out r, out s);
+                    if (!Secp256k1.Verifies(HashWithPrefix(new byte[] { 0x53, 0x54, 0x58, 0x00 }, unsigned), r, s, publicKey))
+                        throw new WalletException("The Trezor signed something different from what Sillet showed. Nothing was sent");
+                    var blob = Serialize(pending.Drops, pending.Fee, pending.Sequence, lastLedger, pending.Tag, publicKey, AccountId(Address), pending.Destination, der);
+                    var txId = Hex.Encode(HashWithPrefix(new byte[] { 0x54, 0x58, 0x4E, 0x00 }, blob)).ToUpperInvariant();
+                    return new[] { Hex.Encode(blob).ToUpperInvariant(), txId };
+                }
+            }
+            catch (TrezorException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
+        private async Task<string[]> SignOnLedgerAsync(XrpPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenLedgerAsync())
+                {
+                    var found = await LedgerXrp.GetAddressAsync(device, LedgerXrp.DefaultPath, ct);
+                    if (found.Address != Address) throw new WalletException("This Ledger has a different XRP address than this wallet");
+                    var publicKey = found.PublicKey;
+                    uint ledgerIndex = (await CallAsync("ledger_current", new { }, ct))["ledger_current_index"].AsUInt();
+                    var unsigned = Serialize(pending.Drops, pending.Fee, pending.Sequence, ledgerIndex + 20, pending.Tag, publicKey, AccountId(Address), pending.Destination, null);
+                    var der = await LedgerXrp.SignAsync(device, LedgerXrp.DefaultPath, unsigned, ct);
+                    byte[] r, s;
+                    LedgerKeys.SplitDer(der, out r, out s);
+                    if (!Secp256k1.Verifies(HashWithPrefix(new byte[] { 0x53, 0x54, 0x58, 0x00 }, unsigned), r, s, publicKey))
+                        throw new WalletException("The Ledger signed something different from what Sillet showed. Nothing was sent");
+                    var blob = Serialize(pending.Drops, pending.Fee, pending.Sequence, ledgerIndex + 20, pending.Tag, publicKey, AccountId(Address), pending.Destination, der);
+                    var txId = Hex.Encode(HashWithPrefix(new byte[] { 0x54, 0x58, 0x4E, 0x00 }, blob)).ToUpperInvariant();
+                    return new[] { Hex.Encode(blob).ToUpperInvariant(), txId };
+                }
+            }
+            catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
         protected override async Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
         {
+            var pending = transfer.Payload as XrpPending;
+            if (pending != null)
+            {
+                var signed = UsesTrezor ? await SignOnTrezorAsync(pending, ct) : await SignOnLedgerAsync(pending, ct);
+                transfer.Payload = signed[0];
+                transfer.TxId = signed[1];
+            }
             var result = await CallAsync("submit", new { tx_blob = (string)transfer.Payload }, ct);
             var code = result.Has("engine_result") ? result["engine_result"].AsString() : "";
             if (code != "tesSUCCESS" && code != "terQUEUED")

@@ -88,10 +88,12 @@ namespace Sillet
 
         public Func<Task<Sillet.Hardware.ILedgerTransport>> LedgerConnect { get; set; }
 
+        public Func<Task<Sillet.Hardware.ITrezorTransport>> TrezorConnect { get; set; }
+
         public bool CanSignOnDevice(IChain chain)
         {
             var own = chain as ChainBase;
-            return _watchOnly && own != null && LedgerConnect != null && own.SupportsDeviceSigning;
+            return _watchOnly && own != null && own.DeviceReady;
         }
 
         public static string WatchGroupOf(IChain chain)
@@ -136,7 +138,7 @@ namespace Sillet
             return chain != null && chain.IsValidAddress(address.Trim());
         }
 
-        public void OpenWatch(IDictionary<string, string> groups)
+        public void OpenWatch(IDictionary<string, string> groups, string device = null)
         {
             Lock();
             foreach (var chain in _chains)
@@ -145,7 +147,12 @@ namespace Sillet
                 string address;
                 if (groups.TryGetValue(group, out address) && !string.IsNullOrWhiteSpace(address)) chain.LoadWatch(address);
                 var own = chain as ChainBase;
-                if (own != null) own.LedgerConnect = () => LedgerConnect == null ? Task.FromResult<Sillet.Hardware.ILedgerTransport>(null) : LedgerConnect();
+                if (own != null)
+                {
+                    own.HardwareKind = device == "trezor" ? "trezor" : "ledger";
+                    own.LedgerConnect = () => LedgerConnect == null ? Task.FromResult<Sillet.Hardware.ILedgerTransport>(null) : LedgerConnect();
+                    own.TrezorConnect = () => TrezorConnect == null ? Task.FromResult<Sillet.Hardware.ITrezorTransport>(null) : TrezorConnect();
+                }
             }
             if (!_chains.Any(c => c.HasAddress)) throw new WalletException("Add at least one address");
             _watchOnly = true;

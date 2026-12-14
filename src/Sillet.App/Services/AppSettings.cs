@@ -45,10 +45,12 @@ namespace Sillet.App.Services
             LargeSendLevel = 2;
             LockVaultToDevice = true;
             HardenProcess = true;
+            BackgroundDim = 82;
+            SyncWallpaper = true;
             DefaultsVersion = CurrentDefaults;
         }
 
-        public const int CurrentDefaults = 6;
+        public const int CurrentDefaults = 7;
 
         public string Currency { get; set; }
         public string Language { get; set; }
@@ -62,6 +64,14 @@ namespace Sillet.App.Services
         }
         public bool RotateBannerDismissed { get; set; }
         public string Theme { get; set; }
+        public string SeasonSeen { get; set; }
+        public string BackgroundImage { get; set; }
+        public int BackgroundDim { get; set; }
+        public string ClosedNews { get; set; }
+        public string InstallChoice { get; set; }
+        public bool SyncWallpaper { get; set; }
+        public string EnabledAddons { get; set; }
+        public string ApprovedPlugins { get; set; }
         public int AutoLockMinutes { get; set; }
         public int RefreshMinutes { get; set; }
         public bool HideSmallBalances { get; set; }
@@ -97,6 +107,7 @@ namespace Sillet.App.Services
         public bool RunInBackground { get; set; }
         public bool PhraseViewed { get; set; }
         public bool BackupReminded { get; set; }
+        public bool TutorialSeen { get; set; }
         public string UpdateNotified { get; set; }
         public bool AutoUpdate { get; set; }
         public string ProxyUrl { get; set; } = "";
@@ -169,6 +180,14 @@ namespace Sillet.App.Services
                     var themeKey = string.Equals(value.AsString(), "horror", StringComparison.OrdinalIgnoreCase) ? "litecoin" : value.AsString();
                     if (ThemeCatalog.Find(themeKey) != null) settings.Theme = themeKey;
                 }
+                if (json.TryGet("SeasonSeen", out value) && value.IsString) settings.SeasonSeen = value.AsString();
+                if (json.TryGet("BackgroundImage", out value) && value.IsString) settings.BackgroundImage = value.AsString();
+                if (json.TryGet("BackgroundDim", out value) && value.IsNumber) settings.BackgroundDim = Math.Max(40, Math.Min(95, value.AsInt()));
+                if (json.TryGet("ClosedNews", out value) && value.IsString) settings.ClosedNews = value.AsString();
+                if (json.TryGet("InstallChoice", out value) && value.IsString) settings.InstallChoice = value.AsString();
+                if (json.TryGet("EnabledAddons", out value) && value.IsString) settings.EnabledAddons = value.AsString();
+                if (json.TryGet("ApprovedPlugins", out value) && value.IsString) settings.ApprovedPlugins = value.AsString();
+                if (json.TryGet("SyncWallpaper", out value) && value.Kind == JsonKind.Bool) settings.SyncWallpaper = value.IsTrue;
                 if (json.TryGet("AutoLockMinutes", out value) && value.IsNumber) settings.AutoLockMinutes = Math.Max(0, Math.Min(240, value.AsInt()));
                 if (json.TryGet("RefreshMinutes", out value) && value.IsNumber) settings.RefreshMinutes = Math.Max(1, Math.Min(60, value.AsInt()));
                 if (json.TryGet("HideSmallBalances", out value)) settings.HideSmallBalances = value.IsTrue;
@@ -206,6 +225,7 @@ namespace Sillet.App.Services
                 if (json.TryGet("PushNotifications", out value)) settings.PushNotifications = value.IsTrue;
                 if (json.TryGet("PhraseViewed", out value) && value.Kind == JsonKind.Bool) settings.PhraseViewed = value.IsTrue;
                 if (json.TryGet("BackupReminded", out value) && value.Kind == JsonKind.Bool) settings.BackupReminded = value.IsTrue;
+                if (json.TryGet("TutorialSeen", out value) && value.Kind == JsonKind.Bool) settings.TutorialSeen = value.IsTrue;
                 if (json.TryGet("UpdateNotified", out value) && value.IsString) settings.UpdateNotified = value.AsString();
                 if (json.TryGet("ScreenshotReminder", out value) && value.Kind == JsonKind.Bool) settings.ScreenshotReminder = value.IsTrue;
                 if (json.TryGet("AutoUpdate", out value) && value.Kind == JsonKind.Bool) settings.AutoUpdate = value.IsTrue;
@@ -246,6 +266,7 @@ namespace Sillet.App.Services
                     if (settings.BitcoinMovePercent <= 0) settings.BitcoinMovePercent = 5;
                 }
                 if (settings.DefaultsVersion < 6) settings.AutoUpdate = false;
+                if (settings.DefaultsVersion < 7) settings.SyncWallpaper = true;
                 if (settings.DefaultsVersion < CurrentDefaults)
                 {
                     settings.DefaultsVersion = CurrentDefaults;
@@ -263,7 +284,7 @@ namespace Sillet.App.Services
             try
             {
                 Directory.CreateDirectory(DataFolder);
-                var json = Json.Serialize(new { Currency = Currency, Language = Language ?? "en", HideBalances = HideBalances, ShowEmptyAssets = ShowEmptyAssets, RotateReceive = RotateReceive, RotateBannerDismissed = RotateBannerDismissed, Theme = Theme, AutoLockMinutes = AutoLockMinutes, RefreshMinutes = RefreshMinutes, HideSmallBalances = HideSmallBalances, FavoriteCoins = FavoriteCoins,
+                var json = Json.Serialize(new { Currency = Currency, Language = Language ?? "en", HideBalances = HideBalances, ShowEmptyAssets = ShowEmptyAssets, RotateReceive = RotateReceive, RotateBannerDismissed = RotateBannerDismissed, Theme = Theme, SeasonSeen = SeasonSeen ?? "", BackgroundImage = BackgroundImage ?? "", BackgroundDim = BackgroundDim, ClosedNews = ClosedNews ?? "", InstallChoice = InstallChoice ?? "", SyncWallpaper = SyncWallpaper, EnabledAddons = EnabledAddons ?? "", ApprovedPlugins = ApprovedPlugins ?? "", AutoLockMinutes = AutoLockMinutes, RefreshMinutes = RefreshMinutes, HideSmallBalances = HideSmallBalances, FavoriteCoins = FavoriteCoins,
                     StartPage = StartPage, DefaultFeeSpeed = DefaultFeeSpeed, RequirePasswordToSend = RequirePasswordToSend,
                     ClipboardGuard = ClipboardGuard, AutoClearClipboard = AutoClearClipboard, HomeCoin = HomeCoin,
                     LockOnMinimize = LockOnMinimize, LockOnSystemLock = LockOnSystemLock, BlockScreenCapture = BlockScreenCapture, BlurWhenInactive = BlurWhenInactive,
@@ -271,7 +292,7 @@ namespace Sillet.App.Services
                     FailedUnlocks = FailedUnlocks, LastUnlockUtc = LastUnlockUtc ?? "",
                     SoundsOn = SoundsOn, LiteMode = LiteMode, NewsOff = NewsOff, PredictionsOff = PredictionsOff, UpdateChecksOff = UpdateChecksOff, LastRunVersion = LastRunVersion ?? "",
                     NotificationsOn = NotificationsOn, NotifyPayments = NotifyPayments, NotifyNews = NotifyNews, NotifyBitcoin = NotifyBitcoin,
-                    BitcoinMovePercent = BitcoinMovePercent, PriceCoins = PriceCoins ?? "bitcoin", PushNotifications = PushNotifications, PhraseViewed = PhraseViewed, BackupReminded = BackupReminded, UpdateNotified = UpdateNotified ?? "", AutoUpdate = AutoUpdate, ProxyUrl = ProxyUrl ?? "", CustomEndpoints = CustomEndpoints ?? "", ScreenshotReminder = ScreenshotReminder, RunInBackground = RunInBackground, StartWithSystem = StartWithSystem, NavCollapsed = NavCollapsed,
+                    BitcoinMovePercent = BitcoinMovePercent, PriceCoins = PriceCoins ?? "bitcoin", PushNotifications = PushNotifications, PhraseViewed = PhraseViewed, BackupReminded = BackupReminded, TutorialSeen = TutorialSeen, UpdateNotified = UpdateNotified ?? "", AutoUpdate = AutoUpdate, ProxyUrl = ProxyUrl ?? "", CustomEndpoints = CustomEndpoints ?? "", ScreenshotReminder = ScreenshotReminder, RunInBackground = RunInBackground, StartWithSystem = StartWithSystem, NavCollapsed = NavCollapsed,
                     LockVaultToDevice = LockVaultToDevice, HardenProcess = HardenProcess, DefaultsVersion = DefaultsVersion });
                 LocalData.WriteText(FilePath, json);
             }

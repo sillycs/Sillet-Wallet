@@ -85,6 +85,7 @@ namespace Sillet.App.Services
     {
         private readonly string _path;
         private readonly SortedDictionary<int, string> _names = new SortedDictionary<int, string>();
+        private readonly Dictionary<int, bool> knownFunds = new Dictionary<int, bool>();
 
         public AccountStore(string path)
         {
@@ -103,6 +104,9 @@ namespace Sillet.App.Services
                         if (!a.IsObject || !int.TryParse(JsonFileStore.Text(a, "index"), NumberStyles.Integer, CultureInfo.InvariantCulture, out index)) continue;
                         if (index < 0 || index >= Sillet.WalletManager.MaxAccounts) continue;
                         _names[index] = JsonFileStore.Text(a, "name") ?? "";
+                        var savedFunds = JsonFileStore.Text(a, "funds");
+                        if (savedFunds == "yes") knownFunds[index] = true;
+                        else if (savedFunds == "no") knownFunds[index] = false;
                     }
             }
             if (!_names.ContainsKey(0)) _names[0] = "";
@@ -144,6 +148,32 @@ namespace Sillet.App.Services
             Save();
         }
 
+        public bool? HasFunds(int index)
+        {
+            bool known;
+            if (knownFunds.TryGetValue(index, out known)) return known;
+            return null;
+        }
+
+        public void RecordFunds(int index, bool hasFunds)
+        {
+            if (!_names.ContainsKey(index)) return;
+            bool known;
+            if (knownFunds.TryGetValue(index, out known) && known == hasFunds) return;
+            knownFunds[index] = hasFunds;
+            Save();
+        }
+
+        public bool Remove(int index)
+        {
+            if (index == 0 || !_names.ContainsKey(index)) return false;
+            _names.Remove(index);
+            knownFunds.Remove(index);
+            if (Active == index) Active = 0;
+            Save();
+            return true;
+        }
+
         public void SetActive(int index)
         {
             if (!_names.ContainsKey(index)) return;
@@ -151,12 +181,19 @@ namespace Sillet.App.Services
             Save();
         }
 
+        private string FundsText(int index)
+        {
+            bool known;
+            if (!knownFunds.TryGetValue(index, out known)) return "";
+            return known ? "yes" : "no";
+        }
+
         private void Save()
         {
             JsonFileStore.Write(_path, new Dictionary<string, object>
             {
                 { "active", Active.ToString(CultureInfo.InvariantCulture) },
-                { "accounts", _names.Select(n => new Dictionary<string, object> { { "index", n.Key.ToString(CultureInfo.InvariantCulture) }, { "name", n.Value } }).ToList() },
+                { "accounts", _names.Select(n => new Dictionary<string, object> { { "index", n.Key.ToString(CultureInfo.InvariantCulture) }, { "name", n.Value }, { "funds", FundsText(n.Key) } }).ToList() },
             });
         }
     }

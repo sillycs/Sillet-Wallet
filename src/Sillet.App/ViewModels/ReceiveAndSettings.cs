@@ -272,15 +272,76 @@ namespace Sillet.App.ViewModels
                 SyncThemes();
             });
             SyncThemes();
+            ChooseBackdropCommand = new AsyncCommand(async () =>
+            {
+                await _main.ChooseBackdropAsync();
+                RaiseBackdropState();
+            });
+            RemoveBackdropCommand = new RelayCommand(() =>
+            {
+                _main.RemoveBackdrop();
+                RaiseBackdropState();
+            });
+            BackdropLessCommand = new RelayCommand(() =>
+            {
+                _main.NudgeBackdrop(-5);
+                RaiseBackdropState();
+            });
+            BackdropMoreCommand = new RelayCommand(() =>
+            {
+                _main.NudgeBackdrop(5);
+                RaiseBackdropState();
+            });
+            PreviewThemeCommand = new RelayCommand(key =>
+            {
+                _main.PreviewTheme(key as string);
+            });
+            RunInstallerCommand = new RelayCommand(() => _main.Ui.RunInstaller(false));
+            ShowTutorialCommand = new RelayCommand(() => _main.Tutorial.Replay());
+            TestInstallerCommand = new RelayCommand(() => _main.Ui.RunInstaller(true));
         }
+
+        public RelayCommand RunInstallerCommand { get; }
+        public RelayCommand ShowTutorialCommand { get; }
+        public bool CanWatchTutorial
+        {
+            get { return TutorialViewModel.Supported; }
+        }
+        public RelayCommand TestInstallerCommand { get; }
+        public bool CanInstall => _main.Ui.CanInstall;
 
         public ObservableCollection<ThemeOption> Themes { get; }
         public RelayCommand SelectThemeCommand { get; }
+        public AsyncCommand ChooseBackdropCommand { get; }
+        public RelayCommand RemoveBackdropCommand { get; }
+        public RelayCommand BackdropLessCommand { get; }
+        public RelayCommand BackdropMoreCommand { get; }
+        public RelayCommand PreviewThemeCommand { get; }
+        public bool HasBackdropImage => _main.HasStoredBackdrop;
+        public string BackdropDimText => _main.BackdropDimText;
+        public bool ShowManualDim => _main.ShowManualDim;
 
-        private void SyncThemes()
+        public bool SyncWallpaper
+        {
+            get { return _main.SyncWallpaper; }
+            set
+            {
+                _main.SyncWallpaper = value;
+                Raise(nameof(SyncWallpaper));
+            }
+        }
+
+        private void RaiseBackdropState()
+        {
+            Raise(nameof(HasBackdropImage), nameof(BackdropDimText), nameof(SyncWallpaper), nameof(ShowManualDim));
+        }
+
+        public void SyncThemes()
         {
             foreach (var t in Themes) t.IsSelected = t.Key == _main.Theme;
-            Raise(nameof(WalletIconName));
+            foreach (var row in Wallets) row.RefreshIcon();
+            foreach (var row in AccountRows) row.RefreshIcon();
+            Raise(nameof(WalletIconName), nameof(HeroIconName));
         }
 
         public string WalletIconName => _main.WalletIconName;
@@ -581,12 +642,41 @@ namespace Sillet.App.ViewModels
             try
             {
                 System.IO.File.WriteAllText(path, Sillet.Storage.WatchFile.Serialize(profile.Name, profile.Watch));
-                _main.ShowToast(Loc.F("Addresses of {0} saved. Open them with Add a hardware wallet", profile.Name));
+                var listed = false;
+                var active = _main.ActiveProfile != null && _main.ActiveProfile.Id == profile.Id;
+                if (active && !_main.Wallet.IsWatchOnly)
+                {
+                    System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(path, ".txt"), CoinAddressList(profile.Name));
+                    listed = true;
+                }
+                _main.ShowToast(listed
+                    ? Loc.F("Addresses of {0} saved, with a readable list of every coin and network next to it", profile.Name)
+                    : Loc.F("Addresses of {0} saved. Open them with Add a hardware wallet", profile.Name));
             }
             catch (System.Exception e) when (e is System.IO.IOException || e is System.UnauthorizedAccessException)
             {
                 _main.ShowToast(Loc.T("Could not save the file"), true);
             }
+        }
+
+        private string CoinAddressList(string walletName)
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            lines.Add("Sillet addresses of " + walletName);
+            lines.Add("Every coin with every network and the address that receives it. Check each address before you use it.");
+            lines.Add("");
+            lines.Add("COIN | NETWORK | ADDRESS");
+            var rows = _main.Wallet.Chains
+                .SelectMany(chain => chain.Assets.Where(asset => !asset.IsCustom).Select(asset => new { asset.Symbol, Network = chain.Name, chain.Address }))
+                .Where(row => !string.IsNullOrEmpty(row.Address))
+                .OrderBy(row => row.Symbol, System.StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Network, System.StringComparer.OrdinalIgnoreCase);
+            foreach (var row in rows) lines.Add(row.Symbol + " | " + row.Network + " | " + row.Address);
+            lines.Add("");
+            lines.Add("BY NETWORK ID");
+            foreach (var chain in _main.Wallet.Chains.Where(chain => !string.IsNullOrEmpty(chain.Address)))
+                lines.Add(chain.Id + " | " + chain.Name + " | " + chain.Address);
+            return string.Join(System.Environment.NewLine, lines) + System.Environment.NewLine;
         }
 
         internal async Task RemoveWatchAsync(Sillet.Storage.Profile profile)
@@ -646,7 +736,7 @@ namespace Sillet.App.ViewModels
 
         private void RaiseSecurity()
         {
-            Raise(nameof(SecurityOn), nameof(SecurityTotal), nameof(SecurityScoreText), nameof(SecurityScore), nameof(SecurityTip), nameof(SecurityLevelText));
+            Raise(nameof(SecurityOn), nameof(SecurityTotal), nameof(SecurityScoreText), nameof(SecurityScore), nameof(SecurityTip), nameof(SecurityLevelText), nameof(SecurityLevel), nameof(SecurityItems));
         }
 
         private IEnumerable<KeyValuePair<string, bool>> Protections()
@@ -674,6 +764,20 @@ namespace Sillet.App.ViewModels
         public int SecurityTotal => Protections().Count();
         public double SecurityScore => SecurityTotal == 0 ? 0 : (double)SecurityOn / SecurityTotal;
         public string SecurityScoreText => Loc.F("{0} of {1} protections on", SecurityOn, SecurityTotal);
+
+        public string SecurityLevel
+        {
+            get
+            {
+                var score = SecurityScore;
+                return score >= 0.75 ? "strong" : score >= 0.45 ? "good" : "basic";
+            }
+        }
+
+        public IList<SecurityItem> SecurityItems
+        {
+            get { return Protections().OrderByDescending(p => p.Value).Select(p => new SecurityItem(p.Key, p.Value)).ToList(); }
+        }
 
         public string SecurityLevelText
         {
@@ -1051,9 +1155,10 @@ namespace Sillet.App.ViewModels
                 catch (System.Exception e) when (e is System.IO.IOException || e is System.UnauthorizedAccessException)
                 {
                 }
-                if (bytes < 1024) return Loc.F("{0} B on disk", bytes);
-                if (bytes < 1024 * 1024) return Loc.F("{0} KB on disk", (bytes / 1024m).ToString("N0", Formatters.Display));
-                return Loc.F("{0} MB on disk", (bytes / 1048576m).ToString("N1", Formatters.Display));
+                if (bytes < 1000) return Loc.F("{0} B on disk", bytes);
+                if (bytes < 1000L * 1024) return Loc.F("{0} KB on disk", (bytes / 1024m).ToString("N0", Formatters.Display));
+                if (bytes < 1000L * 1048576) return Loc.F("{0} MB on disk", (bytes / 1048576m).ToString("N1", Formatters.Display));
+                return Loc.F("{0} GB on disk", (bytes / 1073741824m).ToString("N2", Formatters.Display));
             }
         }
 
@@ -1783,6 +1888,7 @@ namespace Sillet.App.ViewModels
         public RelayCommand RemovePhotoCommand { get; }
         public void RefreshPhoto() { Raise(nameof(PhotoPath), nameof(HasPhoto)); }
         public string WalletIconName => Lookup.WalletIcon;
+        public void RefreshIcon() { Raise(nameof(WalletIconName)); }
         public string PhotoPath => Profile.PhotoPath;
         public bool HasPhoto => Profile.HasPhoto;
 
@@ -1822,11 +1928,13 @@ namespace Sillet.App.ViewModels
             _settings = settings;
             Index = index;
             SwitchCommand = new RelayCommand(() => _main.SwitchAccount(Index));
+            RemoveCommand = new AsyncCommand(() => _main.RemoveAccountAsync(Index));
             ChoosePhotoCommand = new AsyncCommand(async () => { await _main.ChoosePhotoAsync(_main.AccountPhotoKey(Index)); Raise(nameof(PhotoPath), nameof(HasPhoto)); });
             RemovePhotoCommand = new RelayCommand(() => { _main.RemovePhoto(_main.AccountPhotoKey(Index)); Raise(nameof(PhotoPath), nameof(HasPhoto)); });
         }
 
         public string WalletIconName => Lookup.WalletIcon;
+        public void RefreshIcon() { Raise(nameof(WalletIconName)); }
         public void RefreshPhoto() { Raise(nameof(PhotoPath), nameof(HasPhoto)); }
         public AsyncCommand ChoosePhotoCommand { get; }
         public RelayCommand RemovePhotoCommand { get; }
@@ -1835,6 +1943,8 @@ namespace Sillet.App.ViewModels
 
         public int Index { get; }
         public RelayCommand SwitchCommand { get; }
+        public AsyncCommand RemoveCommand { get; }
+        public bool CanRemove => Index != 0;
         public bool IsActive => _main.Accounts.Active == Index;
         public bool IsOther => !IsActive;
         public string Initial => (Index + 1).ToString();
@@ -1871,5 +1981,17 @@ namespace Sillet.App.ViewModels
         public string Symbol => _asset.Symbol;
         public string Network => _chain.Name;
         public string Contract => Formatters.ShortAddress(_asset.Contract);
+    }
+
+    public sealed class SecurityItem
+    {
+        public SecurityItem(string name, bool on)
+        {
+            Name = name;
+            On = on;
+        }
+
+        public string Name { get; }
+        public bool On { get; }
     }
 }

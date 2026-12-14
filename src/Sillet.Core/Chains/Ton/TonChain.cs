@@ -10,10 +10,22 @@ using System.Threading.Tasks;
 using Sillet.Core;
 using Sillet.Crypto;
 using Sillet.Encoding;
+using Sillet.Hardware;
 using Sillet.Net;
 
 namespace Sillet.Chains.Ton
 {
+    internal sealed class TonPending
+    {
+        public uint Seqno;
+        public BigInteger Value;
+        public int Mode;
+        public byte[] Destination;
+        public bool Bounce;
+        public string Memo;
+        public bool WithInit;
+    }
+
     public sealed class TonChain : ChainBase
     {
         private const string CodeBoc = "te6ccgECFAEAAtQAART/APSkE/S88sgLAQIBIAIPAgFIAwYC5tAB0NMDIXGwkl8E4CLXScEgkl8E4ALTHyGCEHBsdWe9IoIQZHN0cr2wkl8F4AP6QDAg+kQByMoHy//J0O1E0IEBQNch9AQwXIEBCPQKb6Exs5JfB+AF0z/IJYIQcGx1Z7qSODDjDQOCEGRzdHK6kl8G4w0EBQB4AfoA9AQw+CdvIjBQCqEhvvLgUIIQcGx1Z4MesXCAGFAEywUmzxZY+gIZ9ADLaRfLH1Jgyz8gyYBA+wAGAIpQBIEBCPRZMO1E0IEBQNcgyAHPFvQAye1UAXKwjiOCEGRzdHKDHrFwgBhQBcsFUAPPFiP6AhPLassfyz/JgED7AJJfA+ICASAHDgIBIAgNAgFYCQoAPbKd+1E0IEBQNch9AQwAsjKB8v/ydABgQEI9ApvoTGACASALDAAZrc52omhAIGuQ64X/wAAZrx32omhAEGuQ64WPwAARuMl+1E0NcLH4AFm9JCtvaiaECAoGuQ+gIYRw1AgIR6STfSmRDOaQPp/5g3gSgBt4EBSJhxWfMYQE+PKDCNcYINMf0x/THwL4I7vyZO1E0NMf0x/T//QE0VFDuvKhUVG68qIF+QFUEGT5EPKj+AAkpMjLH1JAyx9SMMv/UhD0AMntVPgPAdMHIcAAn2xRkyDXSpbTB9QC+wDoMOAhwAHjACHAAuMAAcADkTDjDQOkyMsfEssfy/8QERITAG7SB/oA1NQi+QAFyMoHFcv/ydB3dIAYyMsFywIizxZQBfoCFMtrEszMyXP7AMhAFIEBCPRR8qcCAHCBAQjXGPoA0z/IVCBHgQEI9FHyp4IQbm90ZXB0gBjIywXLAlAGzxZQBPoCFMtqEssfyz/Jc/sAAgBsgQEI1xj6ANM/MFIkgQEI9Fnyp4IQZHN0cnB0gBjIywXLAlAFzxZQA/oCE8tqyx8Syz/Jc/sAAAr0AMntVA==";
@@ -203,6 +215,7 @@ namespace Sillet.Chains.Ton
         {
             string destination, memo;
             TrySplit(to, out destination, out memo);
+            if (IsWatchOnly && !CanSignOnDevice) throw new WalletException("This network can't be signed with your hardware wallet here yet. Send from your hardware wallet app");
             var raw = CheckTransfer(asset, destination, amount, sendMax);
             byte[] hash;
             bool bounce;
@@ -226,7 +239,18 @@ namespace Sillet.Chains.Ton
 
             uint validUntil = (uint)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300);
             bool withInit = !active || seqno == 0;
-            var message = BuildTransfer(Key, seqno, validUntil, mode, hash, bounce, value, memo, withInit);
+            string txId = null;
+            object payload;
+            if (IsWatchOnly)
+            {
+                payload = new TonPending { Seqno = seqno, Value = value, Mode = mode, Destination = hash, Bounce = bounce, Memo = memo, WithInit = withInit };
+            }
+            else
+            {
+                var message = BuildTransfer(Key, seqno, validUntil, mode, hash, bounce, value, memo, withInit);
+                txId = Hex.Encode(message.Hash());
+                payload = Convert.ToBase64String(message.ToBoc());
+            }
 
             var transfer = new PreparedTransfer
             {
@@ -236,15 +260,55 @@ namespace Sillet.Chains.Ton
                 Amount = Units.FromRaw(sendMax ? total - Fee : value, 9),
                 Fee = Units.FromRaw(Fee, 9),
                 FeeAsset = Native,
-                TxId = Hex.Encode(message.Hash()),
-                Payload = Convert.ToBase64String(message.ToBoc()),
+                TxId = txId,
+                Payload = payload,
             };
+            if (IsWatchOnly) transfer.Notes.Add("Confirm the payment on your Ledger");
             if (bounce && !string.IsNullOrEmpty(memo)) transfer.Notes.Add("Exchanges usually need a memo and a non-bounceable address");
             return transfer;
         }
 
+        public override bool SupportsDeviceSigning { get { return true; } }
+
+        private async Task<TonCell> SignOnLedgerAsync(TonPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenLedgerAsync())
+                {
+                    var found = await LedgerTon.GetAddressAsync(device, LedgerTon.DefaultPath, ct);
+                    byte[] mine;
+                    bool ignored;
+                    if (!TryDecodeAddress(Address, out mine, out ignored) || !Bytes.Equal(mine, AddressHash(found.PublicKey)))
+                        throw new WalletException("This Ledger has a different TON address than this wallet");
+                    var publicKey = found.PublicKey;
+                    uint validUntil = (uint)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300);
+                    var internalMessage = InternalMessage(pending.Destination, pending.Bounce, pending.Value, pending.Memo);
+                    var expected = SigningBody(validUntil, pending.Seqno, pending.Mode, internalMessage).Hash();
+                    var signature = await LedgerTon.SignTransferAsync(device, LedgerTon.DefaultPath, pending.Seqno, validUntil, pending.Value, pending.Destination, pending.Bounce, pending.Mode, pending.Memo, expected, publicKey, ct);
+                    var body = new TonBuilder().Bytes(signature).UInt(SubwalletId, 32).UInt(validUntil, 32).UInt(pending.Seqno, 32).UInt(0, 8).UInt(pending.Mode, 8).Ref(internalMessage).Build();
+                    var envelope = new TonBuilder().UInt(2, 2).UInt(0, 2).UInt(2, 2).Bit(false).UInt(0, 8).Bytes(AddressHash(publicKey)).Coins(0);
+                    if (pending.WithInit) envelope.Bit(true).Bit(true).Ref(StateInit(publicKey));
+                    else envelope.Bit(false);
+                    envelope.Bit(true).Ref(body);
+                    return envelope.Build();
+                }
+            }
+            catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
         protected override async Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
         {
+            var pending = transfer.Payload as TonPending;
+            if (pending != null)
+            {
+                var message = await SignOnLedgerAsync(pending, ct);
+                transfer.TxId = Hex.Encode(message.Hash());
+                transfer.Payload = Convert.ToBase64String(message.ToBoc());
+            }
             var response = await _api.PostAsync("/sendBoc", new { boc = (string)transfer.Payload }, ct).ConfigureAwait(false);
             Check(response);
             JsonValue result;

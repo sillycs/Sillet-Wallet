@@ -33,7 +33,67 @@ namespace Sillet.App.Controls
         public static bool GetStagger(DependencyObject d) { return (bool)d.GetValue(StaggerProperty); }
         public static void SetStagger(DependencyObject d, bool value) { d.SetValue(StaggerProperty, value); }
 
+        public static readonly DependencyProperty GrowProperty = DependencyProperty.RegisterAttached(
+            "Grow", typeof(bool), typeof(Anim), new PropertyMetadata(false, OnGrowChanged));
+        public static readonly DependencyProperty RippleProperty = DependencyProperty.RegisterAttached(
+            "Ripple", typeof(bool), typeof(Anim), new PropertyMetadata(false, OnRippleChanged));
+
+        public static bool GetGrow(DependencyObject d) { return (bool)d.GetValue(GrowProperty); }
+        public static void SetGrow(DependencyObject d, bool value) { d.SetValue(GrowProperty, value); }
+        public static bool GetRipple(DependencyObject d) { return (bool)d.GetValue(RippleProperty); }
+        public static void SetRipple(DependencyObject d, bool value) { d.SetValue(RippleProperty, value); }
+
         private static readonly IEasingFunction Ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        private static void OnGrowChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var element = d as FrameworkElement;
+            if (element == null || !(e.NewValue is bool) || !(bool)e.NewValue) return;
+            element.IsVisibleChanged -= OnGrowVisible;
+            element.IsVisibleChanged += OnGrowVisible;
+            if (element.IsVisible) PlayGrow(element);
+        }
+
+        private static void OnGrowVisible(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (e.NewValue is bool && (bool)e.NewValue) PlayGrow((FrameworkElement)sender);
+        }
+
+        private static void PlayGrow(FrameworkElement element)
+        {
+            var scale = new ScaleTransform(0, 1);
+            element.RenderTransformOrigin = new Point(0, 0.5);
+            element.RenderTransform = scale;
+            var begin = TimeSpan.FromMilliseconds(GetDelay(element));
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(520))) { BeginTime = begin, EasingFunction = Ease });
+        }
+
+        private static void OnRippleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var element = d as FrameworkElement;
+            if (element == null || !(e.NewValue is bool) || !(bool)e.NewValue) return;
+            element.IsVisibleChanged -= OnRippleVisible;
+            element.IsVisibleChanged += OnRippleVisible;
+            if (element.IsVisible) PlayRipple(element);
+        }
+
+        private static void OnRippleVisible(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (e.NewValue is bool && (bool)e.NewValue) PlayRipple((FrameworkElement)sender);
+        }
+
+        private static void PlayRipple(FrameworkElement element)
+        {
+            var scale = new ScaleTransform(1, 1);
+            element.RenderTransformOrigin = new Point(0.5, 0.5);
+            element.RenderTransform = scale;
+            element.Opacity = 0;
+            var begin = TimeSpan.FromMilliseconds(GetDelay(element));
+            var duration = new Duration(TimeSpan.FromMilliseconds(1100));
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 1.8, duration) { BeginTime = begin, EasingFunction = Ease });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.8, duration) { BeginTime = begin, EasingFunction = Ease });
+            element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.55, 0, duration) { BeginTime = begin });
+        }
 
         private static void OnEnterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {

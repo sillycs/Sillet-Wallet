@@ -192,14 +192,54 @@ namespace Sillet.App
             var app = Application.Current as App;
             var vm = DataContext as MainViewModel;
             if (app == null || app.IsExiting) return;
-            if (vm != null && vm.Settings.RunInBackground)
+            e.Cancel = true;
+            if (vm == null)
             {
-                e.Cancel = true;
-                app.HideToTray();
+                app.ExitApp();
                 return;
             }
-            e.Cancel = true;
-            app.ExitApp();
+            if (vm.IsFarewell) return;
+            vm.IsClosePromptOpen = true;
+        }
+
+        private void StayOpenClick(object sender, RoutedEventArgs e)
+        {
+            var vm = DataContext as MainViewModel;
+            if (vm != null) vm.IsClosePromptOpen = false;
+        }
+
+        private void ClosePromptBackdropClick(object sender, MouseButtonEventArgs e)
+        {
+            var vm = DataContext as MainViewModel;
+            if (vm != null) vm.IsClosePromptOpen = false;
+        }
+
+        private async void KeepInTrayClick(object sender, RoutedEventArgs e)
+        {
+            await SayFarewell(Sillet.App.Services.Loc.T("See you later"), false);
+        }
+
+        private async void CloseProgramClick(object sender, RoutedEventArgs e)
+        {
+            await SayFarewell(Sillet.App.Services.Loc.T("Goodbye"), true);
+        }
+
+        private async System.Threading.Tasks.Task SayFarewell(string text, bool exit)
+        {
+            var app = Application.Current as App;
+            var vm = DataContext as MainViewModel;
+            if (app == null || vm == null) return;
+            vm.IsClosePromptOpen = false;
+            vm.FarewellText = text;
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (exit)
+            {
+                app.ExitApp();
+                return;
+            }
+            app.HideToTray();
+            await System.Threading.Tasks.Task.Delay(400);
+            vm.FarewellText = null;
         }
 
         private void OnClosed(object sender, EventArgs e)
@@ -247,6 +287,12 @@ namespace Sillet.App
             var vm = DataContext as MainViewModel;
             if (vm != null && HandleShortcut(vm, e))
             {
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Escape && vm != null && vm.IsClosePromptOpen)
+            {
+                vm.IsClosePromptOpen = false;
                 e.Handled = true;
                 return;
             }

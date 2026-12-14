@@ -294,13 +294,18 @@
                         </StackPanel>
 
                         <StackPanel Visibility="{Binding IsDoneStep, Converter={StaticResource BoolToVis}}" Margin="0,8,0,4">
-                            <Border Width="96" Height="96" CornerRadius="48" Background="{DynamicResource PositiveSoftBrush}" HorizontalAlignment="Center"
-                                    c:Anim.Enter="True" c:Anim.ScaleFrom="0.5" c:Anim.Offset="0">
-                                <Border Width="68" Height="68" CornerRadius="34" Background="{DynamicResource PositiveBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource BgBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Grid HorizontalAlignment="Center">
+                                <Ellipse Width="96" Height="96" Stroke="{DynamicResource PositiveBrush}" StrokeThickness="2" IsHitTestVisible="False"
+                                         c:Anim.Ripple="True" c:Anim.Delay="260" />
+                                <Border Width="96" Height="96" CornerRadius="48" Background="{DynamicResource PositiveSoftBrush}" HorizontalAlignment="Center"
+                                        c:Anim.Enter="True" c:Anim.ScaleFrom="0.5" c:Anim.Offset="0">
+                                    <Border Width="68" Height="68" CornerRadius="34" Background="{DynamicResource PositiveBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource BgBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   c:Anim.Enter="True" c:Anim.ScaleFrom="0.2" c:Anim.Offset="0" c:Anim.Delay="220" />
+                                    </Border>
                                 </Border>
-                            </Border>
+                            </Grid>
                             <StackPanel c:Anim.Enter="True" c:Anim.Delay="120">
                                 <TextBlock Text="{Binding StageTitle}" Style="{StaticResource Text.Title}" FontSize="22" HorizontalAlignment="Center" Margin="0,20,0,6" />
                                 <TextBlock Text="{Binding ResultAmountText}" Style="{StaticResource Text.Display}" FontSize="32" HorizontalAlignment="Center" />
@@ -334,6 +339,7 @@
                                             <Grid>
                                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource PositiveBrush}" Visibility="{Binding S1Active, Converter={StaticResource BoolToVis}}" />
                                                 <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource BgBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           c:Anim.Enter="True" c:Anim.ScaleFrom="0.2" c:Anim.Offset="0"
                                                            Visibility="{Binding S1Done, Converter={StaticResource BoolToVis}}" />
                                             </Grid>
                                         </Border>
@@ -352,18 +358,11 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                     </StackPanel>
-                                    <Border Grid.Column="1" Height="2" Margin="-8,13,-8,0" VerticalAlignment="Top" CornerRadius="1">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="{DynamicResource BorderStrongBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding S1Done}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource PositiveBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                    </Border>
+                                    <Grid Grid.Column="1" Height="2" Margin="-8,13,-8,0" VerticalAlignment="Top">
+                                        <Border CornerRadius="1" Background="{DynamicResource SurfacePressedBrush}" />
+                                        <Border CornerRadius="1" Background="{DynamicResource PositiveBrush}" Visibility="{Binding S1Done, Converter={StaticResource BoolToVis}}"
+                                                c:Anim.Grow="True" c:Anim.Delay="150" />
+                                    </Grid>
                                     <StackPanel Grid.Column="2" Width="84">
                                         <Border Width="28" Height="28" CornerRadius="14" HorizontalAlignment="Center" BorderThickness="2">
                                             <Border.Style>
@@ -384,6 +383,7 @@
                                             <Grid>
                                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource PositiveBrush}" Visibility="{Binding S2Active, Converter={StaticResource BoolToVis}}" />
                                                 <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource BgBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           c:Anim.Enter="True" c:Anim.ScaleFrom="0.2" c:Anim.Offset="0"
                                                            Visibility="{Binding S2Done, Converter={StaticResource BoolToVis}}" />
                                             </Grid>
                                         </Border>
@@ -402,18 +402,11 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                     </StackPanel>
-                                    <Border Grid.Column="3" Height="2" Margin="-8,13,-8,0" VerticalAlignment="Top" CornerRadius="1">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="{DynamicResource BorderStrongBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding S2Done}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource PositiveBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                    </Border>
+                                    <Grid Grid.Column="3" Height="2" Margin="-8,13,-8,0" VerticalAlignment="Top">
+                                        <Border CornerRadius="1" Background="{DynamicResource SurfacePressedBrush}" />
+                                        <Border CornerRadius="1" Background="{DynamicResource PositiveBrush}" Visibility="{Binding S2Done, Converter={StaticResource BoolToVis}}"
+                                                c:Anim.Grow="True" c:Anim.Delay="150" />
+                                    </Grid>
                                     <StackPanel Grid.Column="4" Width="84">
                                         <Border Width="28" Height="28" CornerRadius="14" HorizontalAlignment="Center" BorderThickness="2">
                                             <Border.Style>
@@ -434,6 +427,7 @@
                                             <Grid>
                                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource PositiveBrush}" Visibility="{Binding S3Active, Converter={StaticResource BoolToVis}}" />
                                                 <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource BgBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           c:Anim.Enter="True" c:Anim.ScaleFrom="0.2" c:Anim.Offset="0"
                                                            Visibility="{Binding S3Done, Converter={StaticResource BoolToVis}}" />
                                             </Grid>
                                         </Border>

@@ -1,0 +1,10 @@
+{
+  "id": "recap-python",
+  "name": "Recap in Python",
+  "version": "1.0.0",
+  "author": "you",
+  "description": "A plugin written in Python. It reads your activity and draws its own page with stats, bars, a table and a button",
+  "program": { "command": "python", "args": ["main.py"] },
+  "permissions": ["activity", "notify"],
+  "pages": [ { "id": "main", "title": "Python recap", "glyph": "", "widget": "program" } ]
+}

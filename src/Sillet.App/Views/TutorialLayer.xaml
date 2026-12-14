@@ -1,0 +1,42 @@
+<UserControl x:Class="Sillet.App.Views.TutorialLayer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Sillet.App.Controls"
+             Focusable="False">
+    <Grid>
+        <Grid Visibility="{Binding IsOffer, Converter={StaticResource BoolToVis}}" Background="#99000000">
+            <Border Style="{StaticResource Card}" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,22,28,26">
+                <StackPanel>
+                    <c:BlobSprite Scale="3" Pose="talk" HorizontalAlignment="Center" />
+                    <TextBlock Text="{c:Tr 'Want a quick tour?'}" Style="{StaticResource Text.Title}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    <TextBlock Text="{c:Tr 'Blob can show you around Sillet in about a minute. You can skip it and watch it later from Settings'}" Style="{StaticResource Text.Label}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <Grid Margin="0,22,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Skip'}" Command="{Binding SkipCommand}" Padding="14,10" />
+                        <Button Grid.Column="2" Style="{StaticResource Button.Primary}" Content="{c:Tr 'Show me'}" Command="{Binding StartCommand}" Padding="14,10" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Grid x:Name="PlayingLayer" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}">
+            <Rectangle x:Name="Dim" Fill="#59000000" MouseLeftButtonDown="OnDimClick" />
+            <Grid x:Name="BlobBox" Width="240" Height="240" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="True">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="BlobMove" />
+                </Grid.RenderTransform>
+                <c:BlobSprite x:Name="Blob" Scale="5" Pose="{Binding Pose}" Cursor="Hand" MouseLeftButtonDown="OnBlobClick" Vanished="OnBlobVanished" />
+            </Grid>
+            <TextBlock x:Name="SubtitleText" FontFamily="Arial" FontSize="22" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"
+                       MaxWidth="940" Margin="40,0,40,46" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsHitTestVisible="False" MinHeight="30">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="3" ShadowDepth="1.5" Direction="315" Opacity="0.9" />
+                </TextBlock.Effect>
+                <Run Text="{Binding Subtitle, Mode=OneWay}" /><Run Text="{Binding SubtitleRest, Mode=OneWay}" Foreground="Transparent" />
+            </TextBlock>
+        </Grid>
+    </Grid>
+</UserControl>

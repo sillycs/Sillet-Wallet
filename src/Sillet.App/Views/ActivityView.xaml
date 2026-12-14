@@ -316,7 +316,7 @@
                         <Grid Margin="0,0,0,10">
                             <TextBlock Text="{c:Tr 'Receipt language'}" Style="{StaticResource Text.Label}" FontSize="12" VerticalAlignment="Center" />
                             <ComboBox ItemsSource="{Binding AllLanguages}" SelectedItem="{Binding SelectedReceiptLanguage, Mode=TwoWay}" DisplayMemberPath="Name"
-                                      Style="{StaticResource Select}" Width="200" HorizontalAlignment="Right" />
+                                      Style="{StaticResource Select}" Margin="150,0,0,0" HorizontalAlignment="Stretch" />
                         </Grid>
                         <Button Style="{StaticResource Button.Primary}" Command="{Binding SpeedUpCommand}" Padding="16,10" HorizontalAlignment="Stretch" Margin="0,0,0,8"
                                 Visibility="{Binding ReceiptCanSpeedUp, Converter={StaticResource BoolToVis}}" Content="{c:Tr 'Speed up'}" />

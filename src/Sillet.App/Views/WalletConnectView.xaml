@@ -8,7 +8,7 @@
         <StackPanel Margin="0,10,0,20" MaxWidth="640" HorizontalAlignment="Left">
             <Border Style="{StaticResource Card}" Padding="28,24" c:Anim.Enter="True">
                 <StackPanel>
-                    <TextBlock Text="{c:Tr 'Connect to apps'}" Style="{StaticResource Text.Title}" FontSize="22" />
+                    <TextBlock Text="{c:Tr 'Connect'}" Style="{StaticResource Text.Title}" FontSize="22" />
                     <TextBlock Text="{c:Tr 'Use WalletConnect to sign in to an app or website. On the app, choose WalletConnect and copy its link (it starts with wc:), then paste it here'}"
                                Style="{StaticResource Text.Label}" TextWrapping="Wrap" Margin="0,6,0,12" LineHeight="19" />
                     <TextBlock Text="{c:Tr 'Works with Ethereum and EVM networks, Solana, Bitcoin, Litecoin and Dogecoin'}"

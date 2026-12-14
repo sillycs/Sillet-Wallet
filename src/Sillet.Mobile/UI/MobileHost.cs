@@ -111,6 +111,11 @@ namespace Sillet.Mobile.UI
             return connect == null ? Task.FromResult<Sillet.Hardware.ILedgerTransport>(null) : connect();
         }
 
+        public Task<Sillet.Hardware.ITrezorTransport> ConnectTrezorAsync()
+        {
+            return Task.FromResult<Sillet.Hardware.ITrezorTransport>(null);
+        }
+
         public bool SharesFiles { get { return MobilePlatform.ShareFile != null; } }
 
         public async Task<string> PickBackupFileAsync()
@@ -144,6 +149,16 @@ namespace Sillet.Mobile.UI
         }
 
         public string PickOpenPath(string filter)
+        {
+            return null;
+        }
+
+        public Task<byte[]> PickBackdropAsync()
+        {
+            return PickImageAsync();
+        }
+
+        public int[] AverageColor(string path)
         {
             return null;
         }
@@ -232,6 +247,12 @@ namespace Sillet.Mobile.UI
         }
 
         public void RestartApp()
+        {
+        }
+
+        public bool CanInstall { get { return false; } }
+
+        public void RunInstaller(bool dryRun)
         {
         }
 

@@ -14,12 +14,30 @@ namespace Sillet.App.Services
         public const string Payment = "payment";
 
         public static Action<string> Player { get; set; }
+        public static Action<string> Voice { get; set; }
 
         public static Func<bool> Enabled { get; set; }
 
         public static Action<string> Preloader { get; set; }
 
-        public static readonly string[] All = { Favorite, Unlocked, Error, Updated, Payment };
+        public static readonly string[] TalkSounds = { "sfx_blobtalk1", "sfx_blobtalk2", "sfx_blobtalk3", "sfx_blobtalk4", "sfx_blobtalk5" };
+
+        public static readonly string[] All = { Favorite, Unlocked, Error, Updated, Payment, "sfx_blobtalk1", "sfx_blobtalk2", "sfx_blobtalk3", "sfx_blobtalk4", "sfx_blobtalk5" };
+
+        public static void PlayFree(string name)
+        {
+            var player = Voice ?? Player;
+            if (player == null) return;
+            var enabled = Enabled;
+            if (enabled != null && !enabled()) return;
+            try
+            {
+                player(name);
+            }
+            catch (Exception)
+            {
+            }
+        }
 
         public static void Preload()
         {

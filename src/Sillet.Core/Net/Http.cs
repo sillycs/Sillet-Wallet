@@ -79,6 +79,16 @@ namespace Sillet.Net
                 return await ReadAsync(response, url).ConfigureAwait(false);
         }
 
+        public static async Task<string> GetTextAsync(string url, CancellationToken ct)
+        {
+            using (var response = await Client.GetAsync(url, ct).ConfigureAwait(false))
+            {
+                var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) throw new WalletException("Server error (" + (int)response.StatusCode + ") from " + new Uri(url).Host + ": " + Trim(text));
+                return text.Trim();
+            }
+        }
+
         public static async Task<JsonValue> PostJsonAsync(string url, object body, CancellationToken ct)
         {
             using (var content = new StringContent(Json.Serialize(body), System.Text.Encoding.UTF8, "application/json"))

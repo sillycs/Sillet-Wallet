@@ -359,7 +359,7 @@ namespace Sillet.App.ViewModels
         public AssetItem Primary => Assets[0];
         public string Initial => Lookup.Initial(Symbol);
         public int NetworkCount => Assets.Count;
-        public string NetworksText => Assets.Count == 1 ? Assets[0].Network : Loc.F("{0} networks", Assets.Count);
+        public string NetworksText => Assets.Count == 1 ? Loc.T("1 network") : Loc.F("{0} networks", Assets.Count);
         public decimal TotalBalance => Assets.Sum(a => a.Balance);
         public decimal TotalFiat => Assets.Sum(a => a.FiatValue);
         public bool HasBalance => Assets.Any(a => a.HasBalance);
@@ -445,7 +445,18 @@ namespace Sillet.App.ViewModels
         public bool IsPositive => IsPayment || Notification.Kind == "price_up";
         public bool IsNegative => Notification.Kind == "price_down";
         public bool IsWarning => IsSecurity;
-        public string Tone => IsPositive ? "positive" : IsNegative ? "negative" : IsWarning ? "warning" : "info";
+        public string Tone
+        {
+            get
+            {
+                if (IsPositive) return "positive";
+                if (IsNegative) return "negative";
+                if (Notification.Kind == "security") return "warning";
+                if (Notification.Kind == "update") return "update";
+                if (IsPrice) return "alert";
+                return "news";
+            }
+        }
 
         public string ActionText
         {

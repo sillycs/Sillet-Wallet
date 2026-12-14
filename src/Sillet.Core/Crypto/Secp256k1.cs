@@ -120,6 +120,19 @@ namespace Sillet.Crypto
             return q.IsInfinity ? null : q.GetEncoded(false);
         }
 
+        public static bool Verifies(byte[] hash32, byte[] r, byte[] s, byte[] compressedKey)
+        {
+            var expected = Decompress(compressedKey);
+            var rInt = new BigInteger(1, r);
+            var sInt = new BigInteger(1, s);
+            for (int recId = 0; recId < 4; recId++)
+            {
+                var recovered = Recover(hash32, rInt, sInt, recId);
+                if (recovered != null && Bytes.Equal(recovered, expected)) return true;
+            }
+            return false;
+        }
+
         internal static byte[] To32(BigInteger value)
         {
             var bytes = value.ToByteArrayUnsigned();

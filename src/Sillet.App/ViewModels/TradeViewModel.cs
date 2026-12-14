@@ -113,11 +113,19 @@ namespace Sillet.App.ViewModels
                 _from = _to;
                 _to = f;
                 _amountText = "";
+                _useMax = false;
                 OnPairChanged();
             });
             MaxCommand = new RelayCommand(() =>
             {
                 if (_from == null) return;
+                if (_main.HideBalances)
+                {
+                    Set(ref _amountText, Formatters.Hidden);
+                    _useMax = true;
+                    var quoteTask = QuoteSoonAsync();
+                    return;
+                }
                 AmountText = Formatters.Crypto(_from.Balance);
                 _useMax = true;
             });
@@ -131,7 +139,11 @@ namespace Sillet.App.ViewModels
                 _main.ShowToast(Loc.T("Address copied"));
             });
             OpenTermsCommand = new RelayCommand(() => _main.Ui.OpenUrl(SwapService.TermsUrl));
-            main.DataChanged += () => Raise(nameof(FromBalanceText), nameof(ToBalanceText), nameof(FromFiatText));
+            main.DataChanged += () =>
+            {
+                RefreshMaxText();
+                Raise(nameof(FromBalanceText), nameof(ToBalanceText), nameof(FromFiatText), nameof(ReceiveText), nameof(ReceiveFiatText));
+            };
             LoadSwaps();
         }
 
@@ -212,10 +224,23 @@ namespace Sillet.App.ViewModels
             }
         }
 
+        private bool MaxIsHidden => _useMax && _amountText == Formatters.Hidden;
+
+        private void RefreshMaxText()
+        {
+            if (!_useMax || _from == null) return;
+            var wanted = _main.HideBalances ? Formatters.Hidden : Formatters.Crypto(_from.Balance);
+            if (_amountText == wanted) return;
+            _amountText = wanted;
+            Raise(nameof(AmountText));
+            var quoteTask = QuoteSoonAsync();
+        }
+
         private decimal Amount
         {
             get
             {
+                if (MaxIsHidden && _from != null) return _from.Balance;
                 decimal a;
                 return Formatters.TryParseAmount(AmountText, out a) ? a : 0;
             }
@@ -223,9 +248,9 @@ namespace Sillet.App.ViewModels
 
         public string FromBalanceText => _from == null ? "" : Loc.T("Balance ") + (_main.HideBalances ? Formatters.Hidden : Formatters.Crypto(_from.Balance) + " " + _from.Symbol);
         public string ToBalanceText => _to == null ? "" : Loc.T("Balance ") + (_main.HideBalances ? Formatters.Hidden : Formatters.Crypto(_to.Balance) + " " + _to.Symbol);
-        public string FromFiatText => _from == null || _from.Price == 0 || Amount == 0 ? "" : "≈ " + Formatters.Fiat(Amount * _from.Price, _main.Currency);
-        public string ReceiveText => _quote == null ? "0" : Formatters.Crypto(_quote.ToAmount);
-        public string ReceiveFiatText => _quote == null || _to == null || _to.Price == 0 ? "" : "≈ " + Formatters.Fiat(_quote.ToAmount * _to.Price, _main.Currency);
+        public string FromFiatText => _from == null || _from.Price == 0 || Amount == 0 ? "" : MaxIsHidden ? Formatters.Hidden : "≈ " + Formatters.Fiat(Amount * _from.Price, _main.Currency);
+        public string ReceiveText => _quote == null ? "0" : MaxIsHidden ? Formatters.Hidden : Formatters.Crypto(_quote.ToAmount);
+        public string ReceiveFiatText => _quote == null || _to == null || _to.Price == 0 ? "" : MaxIsHidden ? Formatters.Hidden : "≈ " + Formatters.Fiat(_quote.ToAmount * _to.Price, _main.Currency);
         public string RateText => _quote == null || _from == null || _to == null ? "" : "1 " + _from.Symbol + " ≈ " + Formatters.Crypto(_quote.Rate) + " " + _to.Symbol;
         public string MinText => _quote == null || !_quote.Min.HasValue || _from == null ? "" : Loc.F("Min {0}", Formatters.Crypto(_quote.Min.Value) + " " + _from.Symbol);
         public bool HasQuote => _quote != null;
@@ -233,11 +258,20 @@ namespace Sillet.App.ViewModels
         public bool HasQuoteError => !string.IsNullOrEmpty(_quoteError);
         public bool IsQuoting => _isQuoting;
         public bool IsSwapping => _isSwapping;
-        public bool CanSwap => _quote != null && !_isQuoting && !_isSwapping && Amount > 0 && _from != null && _to != null && Amount <= _from.Balance;
+        private decimal FeeAmount => _from == null ? 0 : SwapFee.AmountFor(_from.Chain, _from.Asset, Amount);
+        private bool Affordable => _from != null && Amount <= _from.Balance && (_useMax || Amount + FeeAmount <= _from.Balance);
+        public bool HasFee => FeeAmount > 0;
+        public string FeeText => FeeAmount <= 0 ? "" : Loc.F("Sillet fee {0}%: {1}", SwapFee.PercentText, MaxIsHidden ? Formatters.Hidden : Formatters.Crypto(FeeAmount) + " " + _from.Symbol);
+        public bool CanSwap => _quote != null && !_isQuoting && !_isSwapping && Amount > 0 && _from != null && _to != null && Affordable;
         public bool HasSwaps => Swaps.Count > 0;
 
         private void OnPairChanged()
         {
+            if (MaxIsHidden)
+            {
+                _amountText = "";
+                _useMax = false;
+            }
             _quote = null;
             _quoteError = null;
             Raise(nameof(From), nameof(To), nameof(AmountText), nameof(FromBalanceText), nameof(ToBalanceText));
@@ -248,7 +282,7 @@ namespace Sillet.App.ViewModels
         private void RaiseQuote()
         {
             Raise(nameof(ReceiveText), nameof(ReceiveFiatText), nameof(RateText), nameof(MinText), nameof(HasQuote), nameof(QuoteError),
-                  nameof(HasQuoteError), nameof(IsQuoting), nameof(CanSwap), nameof(FromFiatText), nameof(IsSwapping));
+                  nameof(HasQuoteError), nameof(IsQuoting), nameof(CanSwap), nameof(FromFiatText), nameof(IsSwapping), nameof(FeeText), nameof(HasFee));
             SwapCommand.Refresh();
         }
 
@@ -274,7 +308,7 @@ namespace Sillet.App.ViewModels
                 var quote = await _main.Swap.QuoteAsync(_from.Symbol, fromNet, _to.Symbol, toNet, Amount);
                 if (version != _quoteVersion) return;
                 _quote = quote;
-                if (Amount > _from.Balance) _quoteError = Loc.F("Not enough {0} on {1}", _from.Symbol, _from.Network);
+                if (!Affordable) _quoteError = Loc.F("Not enough {0} on {1}", _from.Symbol, _from.Network);
             }
             catch (SwapException e)
             {
@@ -315,7 +349,19 @@ namespace Sillet.App.ViewModels
                 if (!string.IsNullOrEmpty(order.DepositExtraId))
                     throw new SwapException(Loc.T("This pair needs a memo, which Sillet does not support yet"));
 
+                var feeAddress = SwapFee.AddressFor(from.Chain);
                 var useMax = _useMax && amount >= from.Balance;
+                if (useMax && feeAddress != null)
+                {
+                    var probe = await from.Chain.PrepareTransferAsync(from.Asset, order.DepositAddress, amount, true);
+                    var reserve = probe.FeeAsset.Symbol == from.Asset.Symbol && probe.FeeAsset.IsNative == from.Asset.IsNative ? probe.Fee * 2.5m : 0m;
+                    amount = SwapFee.RoundDown((from.Balance - reserve) / (1m + SwapFee.Percent / 100m), from.Asset.Decimals);
+                    if (amount <= 0) throw new SwapException(Loc.F("Not enough {0} on {1}", from.Symbol, from.Network));
+                    order = await _main.Swap.CreateAsync(from.Symbol, fromNet, to.Symbol, toNet, amount, to.Chain.ReceiveAddress, from.Chain.Address);
+                    if (!from.Chain.IsValidAddress(order.DepositAddress))
+                        throw new SwapException(Loc.F("The swap service returned an address that is not valid for {0}", from.Network));
+                    useMax = false;
+                }
                 var prepared = await from.Chain.PrepareTransferAsync(from.Asset, order.DepositAddress, amount, useMax);
                 if (useMax && prepared.Amount > 0 && prepared.Amount != amount)
                 {
@@ -326,9 +372,12 @@ namespace Sillet.App.ViewModels
                     prepared = await from.Chain.PrepareTransferAsync(from.Asset, order.DepositAddress, amount, true);
                 }
                 var fee = Formatters.Crypto(prepared.Fee) + " " + prepared.FeeAsset.Symbol;
+                var serviceFee = feeAddress == null ? 0m : SwapFee.AmountFor(from.Chain, from.Asset, prepared.Amount);
                 var message = Loc.F("Send {0} on {1} and receive about {2} on {3}. Network fee {4}. Exchanged by {5}",
                               Formatters.Crypto(prepared.Amount) + " " + from.Symbol, from.Network,
                               Formatters.Crypto(order.AmountTo > 0 ? order.AmountTo : quote.ToAmount) + " " + to.Symbol, to.Network, fee, SwapService.Provider);
+                if (serviceFee > 0)
+                    message += "\n\n" + Loc.F("Sillet fee {0}%: {1}. It is sent from this wallet in a second transfer right after the swap, with its own network fee", SwapFee.PercentText, Formatters.Crypto(serviceFee) + " " + from.Symbol);
                 message += "\n\n" + Loc.F("Deposit address: {0}", order.DepositAddress) + "\n" + Loc.F("Order: {0}", order.Id) + "\n" +
                            Loc.F("{0} is a third party. It holds your funds until the swap is done, and Sillet cannot reverse it. Terms: {1}", SwapService.Provider, SwapService.TermsUrl);
                 if (!await _main.ConfirmAsync(Loc.T("Confirm swap"), message, Loc.T("Swap")))
@@ -340,6 +389,7 @@ namespace Sillet.App.ViewModels
                 LoadSwaps();
                 AmountText = "";
                 _main.ShowToast(Loc.T("Swap started. It usually takes 5 to 30 minutes"));
+                if (serviceFee > 0) await SendServiceFeeAsync(from, feeAddress, serviceFee);
             }
             catch (Exception e) when (e is SwapException || e is WalletException || e is HttpRequestException || e is TaskCanceledException)
             {
@@ -349,6 +399,24 @@ namespace Sillet.App.ViewModels
             {
                 _isSwapping = false;
                 RaiseQuote();
+            }
+        }
+
+        private async Task SendServiceFeeAsync(AssetItem from, string feeAddress, decimal serviceFee)
+        {
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    await Task.Delay(attempt == 1 ? 1500 : 6000);
+                    var prepared = await from.Chain.PrepareTransferAsync(from.Asset, feeAddress, serviceFee);
+                    var result = await from.Chain.BroadcastAsync(prepared);
+                    _main.RecordSent(prepared, result);
+                    return;
+                }
+                catch (Exception e) when (e is WalletException || e is HttpRequestException || e is TaskCanceledException)
+                {
+                }
             }
         }
 

@@ -88,9 +88,18 @@ namespace Sillet.Chains.Utxo
         protected override string ExplorerBase { get { return "https://blockchair.com/bitcoin-cash"; } }
         protected override IUtxoProvider Provider { get { return _provider; } }
 
-        protected override string ComputeAddress(byte[] privateKey)
+        public override string AddressFromPublicKey(byte[] compressedPublicKey)
         {
-            return CashAddr.Encode(0, Hashes.Hash160(Secp256k1.PublicKey(privateKey, true)));
+            return CashAddr.Encode(0, Hashes.Hash160(compressedPublicKey));
+        }
+
+        public override string AddressFromScript(byte[] script)
+        {
+            if (script != null && script.Length == 25 && script[0] == 0x76 && script[1] == 0xa9 && script[2] == 0x14 && script[23] == 0x88 && script[24] == 0xac)
+                return CashAddr.Encode(0, Bytes.Slice(script, 3, 20));
+            if (script != null && script.Length == 23 && script[0] == 0xa9 && script[1] == 0x14 && script[22] == 0x87)
+                return CashAddr.Encode(1, Bytes.Slice(script, 2, 20));
+            return null;
         }
 
         public override string ExplorerTxUrl(string txId)

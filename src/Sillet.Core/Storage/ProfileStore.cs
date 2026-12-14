@@ -10,8 +10,9 @@ namespace Sillet.Storage
 {
     public sealed class Profile
     {
-        public Profile(string id, string name, string kind, IDictionary<string, string> watch)
+        public Profile(string id, string name, string kind, IDictionary<string, string> watch, string device = null)
         {
+            Device = device == "trezor" ? "trezor" : "ledger";
             Id = id;
             Name = name;
             Kind = kind;
@@ -21,6 +22,7 @@ namespace Sillet.Storage
         public string Id { get; }
         public string Name { get; set; }
         public string Kind { get; }
+        public string Device { get; }
         public Dictionary<string, string> Watch { get; }
         public bool IsWatch => Kind == "watch";
         public bool HasAddresses => Watch.Count > 0;
@@ -65,10 +67,10 @@ namespace Sillet.Storage
             return new Profile(id, NextName(), "seed", null);
         }
 
-        public Profile NewWatch(string name, IDictionary<string, string> addresses)
+        public Profile NewWatch(string name, IDictionary<string, string> addresses, string device = null)
         {
             var clean = addresses.Where(a => !string.IsNullOrWhiteSpace(a.Value)).ToDictionary(a => a.Key, a => a.Value.Trim());
-            return new Profile(Guid.NewGuid().ToString("N").Substring(0, 12), string.IsNullOrWhiteSpace(name) ? "Hardware wallet" : name.Trim(), "watch", clean);
+            return new Profile(Guid.NewGuid().ToString("N").Substring(0, 12), string.IsNullOrWhiteSpace(name) ? "Hardware wallet" : name.Trim(), "watch", clean, device);
         }
 
         public string NextName()
@@ -140,7 +142,7 @@ namespace Sillet.Storage
                     {
                         foreach (var item in value.Items)
                         {
-                            JsonValue id, name, kind, watch;
+                            JsonValue id, name, kind, watch, device;
                             if (!item.TryGet("Id", out id) || !id.IsString) continue;
                             var map = new Dictionary<string, string>();
                             if (item.TryGet("Watch", out watch) && watch.IsArray)
@@ -150,7 +152,8 @@ namespace Sillet.Storage
                                     if (w.TryGet("Group", out g) && w.TryGet("Address", out a) && g.IsString && a.IsString) map[g.AsString()] = a.AsString();
                                 }
                             _items.Add(new Profile(id.AsString(), item.TryGet("Name", out name) && name.IsString ? name.AsString() : "Wallet",
-                                item.TryGet("Kind", out kind) && kind.IsString ? kind.AsString() : "seed", map));
+                                item.TryGet("Kind", out kind) && kind.IsString ? kind.AsString() : "seed", map,
+                                item.TryGet("Device", out device) && device.IsString ? device.AsString() : null));
                         }
                     }
                 }
@@ -174,6 +177,7 @@ namespace Sillet.Storage
                         Id = p.Id,
                         Name = p.Name,
                         Kind = p.Kind,
+                        Device = p.Device,
                         Watch = p.Watch.Select(w => new { Group = w.Key, Address = w.Value }).ToList(),
                     }).ToList(),
                 }));

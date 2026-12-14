@@ -126,9 +126,40 @@ namespace Sillet.Core
 
         public Func<Task<Sillet.Hardware.ILedgerTransport>> LedgerConnect { get; set; }
 
+        public Func<Task<Sillet.Hardware.ITrezorTransport>> TrezorConnect { get; set; }
+
+        public string HardwareKind { get; set; }
+
+        public bool UsesTrezor { get { return HardwareKind == "trezor"; } }
+
+        public string DeviceName { get { return UsesTrezor ? "Trezor" : "Ledger"; } }
+
         public virtual bool SupportsDeviceSigning { get { return false; } }
 
-        public bool CanSignOnDevice { get { return SupportsDeviceSigning && IsWatchOnly && LedgerConnect != null; } }
+        public virtual bool SupportsTrezorSigning { get { return false; } }
+
+        public bool DeviceReady
+        {
+            get { return UsesTrezor ? SupportsTrezorSigning && TrezorConnect != null : SupportsDeviceSigning && LedgerConnect != null; }
+        }
+
+        public bool CanSignOnDevice { get { return IsWatchOnly && DeviceReady; } }
+
+        protected async Task<Sillet.Hardware.TrezorSession> OpenTrezorAsync(System.Threading.CancellationToken ct)
+        {
+            var connect = TrezorConnect;
+            var transport = connect == null ? null : await connect();
+            if (transport == null) throw new WalletException("Connect your Trezor with a cable and try again");
+            try
+            {
+                return await Sillet.Hardware.TrezorSession.StartAsync(transport, ct);
+            }
+            catch
+            {
+                transport.Dispose();
+                throw;
+            }
+        }
 
         protected async Task<Sillet.Hardware.ILedgerTransport> OpenLedgerAsync()
         {

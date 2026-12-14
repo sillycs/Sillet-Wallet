@@ -53,13 +53,22 @@ namespace Sillet.App
             Sillet.App.Services.UpdateService.AutoUpdateRequested += update => Dispatcher.BeginInvoke(new Action(() => { var ignored = RunAutoUpdateAsync(update); }));
 
             Sillet.App.Services.Loc.Enabled = true;
+            if (startLink == null && Sillet.App.Services.Installer.ShouldOffer(Sillet.App.Services.UpdateService.RestartPath, e.Args) && OfferInstall())
+            {
+                _exiting = true;
+                Shutdown();
+                return;
+            }
             Sillet.App.ViewModels.HomeViewModel.AlwaysShowAll = true;
+            Sillet.App.ViewModels.TutorialViewModel.Supported = true;
             Sillet.App.Services.Sounds.Player = name => Dispatcher.BeginInvoke(new Action(() => PlaySound(name)));
             Sillet.App.Services.Sounds.Preloader = name => SoundFile(name);
+            Sillet.App.Services.Sounds.Voice = name => PlayVoice(name);
             System.Threading.Tasks.Task.Run(() =>
             {
                 Sillet.App.Services.Sounds.Preload();
                 Dispatcher.BeginInvoke(new Action(WarmPlayer), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Dispatcher.BeginInvoke(new Action(WarmVoices), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             });
             try { Sillet.App.Services.ProtocolHandler.Register(System.Reflection.Assembly.GetExecutingAssembly().Location); } catch (Exception) { }
             var viewModel = new MainViewModel(this);
@@ -69,6 +78,43 @@ namespace Sillet.App
             bool background = Array.IndexOf(e.Args, "--background") >= 0 && viewModel.Settings.RunInBackground;
             if (!background) window.Show();
             StartBackgroundServices(viewModel.Settings);
+        }
+
+        private bool OfferInstall(bool dryRun = false)
+        {
+            var currentPath = Sillet.App.Services.UpdateService.RestartPath;
+            var dialog = new Sillet.App.Views.InstallWindow(Sillet.App.Services.Installer.HasWallet, Sillet.App.Services.Installer.IsInstalledCopy(currentPath));
+            dialog.ShowDialog();
+            if (!dialog.Accepted)
+            {
+                if (!dryRun) Sillet.App.Services.Installer.Remember("portable");
+                return false;
+            }
+            if (dryRun)
+            {
+                MessageBox.Show(Sillet.App.Services.Loc.T("Test only, nothing was installed"), "Sillet", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
+            }
+            try
+            {
+                var moved = dialog.MoveToUserFolder;
+                var installedPath = Sillet.App.Services.Installer.Apply(currentPath, moved, dialog.DesktopShortcut, dialog.StartMenuShortcut);
+                Sillet.App.Services.Installer.Remember(moved || Sillet.App.Services.Installer.IsInstalledCopy(currentPath) ? "installed" : "portable");
+                if (!moved) return false;
+                Sillet.App.Services.Installer.LaunchInstalledAndRemoveOriginal(currentPath, installedPath);
+                return true;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is System.Reflection.TargetInvocationException || ex is System.Runtime.InteropServices.COMException)
+            {
+                MessageBox.Show(Sillet.App.Services.Loc.T("Sillet could not be installed. It will keep running from where it is"), "Sillet", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+        }
+
+        public void RunInstaller(bool dryRun)
+        {
+            if (!Sillet.App.Services.Installer.Available) return;
+            if (OfferInstall(dryRun)) ExitApp();
         }
 
         private void StartBackgroundServices(AppSettings settings)
@@ -127,6 +173,8 @@ namespace Sillet.App
             {
             }
         }
+
+        public bool CanInstall { get { return Sillet.App.Services.Installer.Available; } }
 
         public void RestartApp()
         {
@@ -226,6 +274,49 @@ namespace Sillet.App
                     using (var file = System.IO.File.Create(path)) stream.CopyTo(file);
                 }
                 return path;
+            }
+        }
+
+        private readonly System.Collections.Generic.Dictionary<string, System.Windows.Media.MediaPlayer> voicePlayers = new System.Collections.Generic.Dictionary<string, System.Windows.Media.MediaPlayer>();
+
+        private System.Windows.Media.MediaPlayer VoiceFor(string name)
+        {
+            System.Windows.Media.MediaPlayer found;
+            if (voicePlayers.TryGetValue(name, out found)) return found;
+            var path = SoundFile(name);
+            if (path == null) return null;
+            var player = new System.Windows.Media.MediaPlayer { Volume = 0.7 };
+            player.Open(new Uri(path));
+            voicePlayers[name] = player;
+            return player;
+        }
+
+        private void WarmVoices()
+        {
+            try
+            {
+                foreach (var name in Sillet.App.Services.Sounds.TalkSounds) VoiceFor(name);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void PlayVoice(string name)
+        {
+            try
+            {
+                var player = VoiceFor(name);
+                if (player == null) return;
+                foreach (var other in voicePlayers.Values)
+                {
+                    if (other != player) other.Stop();
+                }
+                player.Stop();
+                player.Play();
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -526,6 +617,11 @@ namespace Sillet.App
             return Sillet.App.Services.LedgerHid.OpenAsync();
         }
 
+        public async Task<Sillet.Hardware.ITrezorTransport> ConnectTrezorAsync()
+        {
+            return await Sillet.Hardware.TrezorBridgeTransport.OpenAsync(System.Threading.CancellationToken.None);
+        }
+
         public Task<string> PickBackupFileAsync()
         {
             return Task.FromResult(PickOpenPath("Sillet backup|*.json|All files|*.*"));
@@ -549,6 +645,25 @@ namespace Sillet.App
             {
                 return Task.FromResult<byte[]>(null);
             }
+        }
+
+        public Task<byte[]> PickBackdropAsync()
+        {
+            var path = PickOpenPath("Pictures|*.png;*.jpg;*.jpeg;*.gif");
+            try
+            {
+                if (path == null || new System.IO.FileInfo(path).Length > Sillet.Storage.AvatarStore.MaxBackdropBytes) return Task.FromResult<byte[]>(null);
+                return Task.FromResult(System.IO.File.ReadAllBytes(path));
+            }
+            catch (System.IO.IOException)
+            {
+                return Task.FromResult<byte[]>(null);
+            }
+        }
+
+        public int[] AverageColor(string path)
+        {
+            return Sillet.App.Controls.WallpaperTone.Average(path);
         }
 
         public void ClearClipboardIf(string text)

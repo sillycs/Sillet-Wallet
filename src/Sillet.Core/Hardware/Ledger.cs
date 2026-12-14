@@ -177,7 +177,7 @@ namespace Sillet.Hardware
             {
                 switch (status)
                 {
-                    case 0x6985: throw new LedgerException("You rejected the transaction on your Ledger", status);
+                    case 0x6985: case 0x6986: throw new LedgerException("You rejected the transaction on your Ledger", status);
                     case 0x5515: case 0x6B0C: throw new LedgerException("Unlock your Ledger and try again", status);
                     case 0x6511: case 0x6D00: case 0x6E00: case 0x6A87: case 0x6E01: case 0x6D02: case 0x6700:
                         throw new LedgerException("Open the " + app + " app on your Ledger and try again", status);

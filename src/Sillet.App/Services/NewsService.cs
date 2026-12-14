@@ -17,6 +17,11 @@ namespace Sillet.App.Services
     public sealed class NewsItem
     {
         public NewsItem(string id, string author, string description, string title, string date, string url)
+            : this(id, author, description, title, date, url, null, null, false, null)
+        {
+        }
+
+        public NewsItem(string id, string author, string description, string title, string date, string url, string type, string priority, bool fullscreen, string until)
         {
             Id = id;
             Author = author;
@@ -24,6 +29,57 @@ namespace Sillet.App.Services
             Title = title;
             RawDate = date;
             Url = url;
+            Type = Clean(type, "info", "update", "warning", "security", "alert");
+            Priority = Clean(priority, "normal", "low", "high", "critical");
+            Fullscreen = fullscreen;
+            Until = until;
+        }
+
+        private static string Clean(string value, string fallback, params string[] allowed)
+        {
+            var text = (value ?? "").Trim().ToLowerInvariant();
+            return allowed.Contains(text) ? text : fallback;
+        }
+
+        public string Type { get; }
+        public string Priority { get; }
+        public bool Fullscreen { get; }
+        public string Until { get; }
+
+        public int PriorityRank
+        {
+            get { return Priority == "critical" ? 3 : Priority == "high" ? 2 : Priority == "low" ? 0 : 1; }
+        }
+
+        public string NotifyKind
+        {
+            get { return Type == "update" ? "update" : Type == "info" ? "news" : "security"; }
+        }
+
+        public string TypeLabel
+        {
+            get
+            {
+                if (Type == "update") return Loc.T("Update");
+                if (Type == "security") return Loc.T("Security");
+                if (Type == "warning" || Type == "alert") return Loc.T("Warning");
+                return Loc.T("News");
+            }
+        }
+
+        public string PriorityLabel
+        {
+            get { return PriorityRank >= 3 ? Loc.T("Critical") : PriorityRank == 2 ? Loc.T("Important") : ""; }
+        }
+
+        public bool HasPriorityLabel => PriorityRank >= 2;
+        public bool IsWarningTone => Type == "warning" || Type == "alert" || Type == "security";
+
+        public bool IsExpired(DateTime now)
+        {
+            DateTime limit;
+            if (string.IsNullOrWhiteSpace(Until) || !DateTime.TryParse(Until, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out limit)) return false;
+            return now.Date > limit.Date;
         }
 
         public string AvatarName
@@ -198,8 +254,12 @@ namespace Sillet.App.Services
                 if (string.IsNullOrWhiteSpace(description)) continue;
                 var url = Text(n, "url");
                 if (url != null && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) url = null;
+                JsonValue flag;
+                var fullscreen = (n.TryGet("fullscreen", out flag) && flag.IsTrue)
+                    || string.Equals(Text(n, "display"), "fullscreen", StringComparison.OrdinalIgnoreCase);
                 items.Add(new NewsItem(Text(n, "id") ?? (items.Count + 1).ToString(CultureInfo.InvariantCulture),
-                    Text(n, "author") ?? "Sillet", WithoutFinalPeriod(description), WithoutFinalPeriod(Text(n, "title")), Text(n, "date"), url));
+                    Text(n, "author") ?? "Sillet", WithoutFinalPeriod(description), WithoutFinalPeriod(Text(n, "title")), Text(n, "date"), url,
+                    Text(n, "type"), Text(n, "priority"), fullscreen, Text(n, "until")));
             }
 
             return items

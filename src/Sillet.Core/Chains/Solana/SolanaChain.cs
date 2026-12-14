@@ -263,12 +263,34 @@ namespace Sillet.Chains.Solana
                 TxId = signed == null ? null : Base58.Bitcoin.Encode(signed.Signature),
                 Payload = signed != null ? (object)Convert.ToBase64String(signed.Transaction) : message,
             };
-            if (signed == null) transfer.Notes.Add("Confirm the payment on your Ledger");
+            if (signed == null) transfer.Notes.Add(UsesTrezor ? "Confirm the payment on your Trezor" : "Confirm the payment on your Ledger");
             transfer.Notes.AddRange(notes);
             return transfer;
         }
 
         public override bool SupportsDeviceSigning { get { return true; } }
+
+        public override bool SupportsTrezorSigning { get { return true; } }
+
+        private async Task<SignedSolanaTransaction> SignOnTrezorAsync(byte[] message, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenTrezorAsync(ct))
+                {
+                    var found = await TrezorSolana.GetAddressAsync(device, TrezorSolana.DefaultPath, ct);
+                    if (found != Address) throw new WalletException("This Trezor has a different Solana address than this wallet");
+                    var signature = await TrezorSolana.SignAsync(device, TrezorSolana.DefaultPath, message, ct);
+                    if (!Ed25519Keys.Verify(Base58.Bitcoin.Decode(Address), message, signature))
+                        throw new WalletException("The Trezor signed something different from what Sillet showed. Nothing was sent");
+                    return SolanaTransaction.WithSignature(message, signature);
+                }
+            }
+            catch (TrezorException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
 
         private async Task<SignedSolanaTransaction> SignOnLedgerAsync(byte[] message, CancellationToken ct)
         {
@@ -304,7 +326,7 @@ namespace Sillet.Chains.Solana
             var pending = transfer.Payload as byte[];
             if (pending != null)
             {
-                var signedOnDevice = await SignOnLedgerAsync(pending, ct);
+                var signedOnDevice = UsesTrezor ? await SignOnTrezorAsync(pending, ct) : await SignOnLedgerAsync(pending, ct);
                 transfer.TxId = Base58.Bitcoin.Encode(signedOnDevice.Signature);
                 transfer.Payload = Convert.ToBase64String(signedOnDevice.Transaction);
             }

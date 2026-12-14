@@ -69,6 +69,7 @@ namespace Sillet.Chains.Utxo
         Task<string> BroadcastAsync(string rawHex, CancellationToken ct);
         Task<int> GetConfirmationsAsync(string txId, CancellationToken ct);
         Task<TxDetail> GetTxDetailAsync(string txId, CancellationToken ct);
+        Task<string> GetRawTxAsync(string txId, CancellationToken ct);
     }
 
     public sealed class EsploraProvider : IUtxoProvider
@@ -158,6 +159,23 @@ namespace Sillet.Chains.Utxo
                 var target = speed == FeeSpeed.Fast ? "1" : speed == FeeSpeed.Slow ? "6" : "3";
                 return json[target].AsDecimal();
             }
+        }
+
+        public async Task<string> GetRawTxAsync(string txId, CancellationToken ct)
+        {
+            Exception last = null;
+            foreach (var url in _baseUrls)
+            {
+                try
+                {
+                    return await Http.GetTextAsync(url + "/tx/" + txId + "/hex", ct);
+                }
+                catch (Exception e) when ((e is HttpRequestException || e is TaskCanceledException || e is WalletException) && !ct.IsCancellationRequested)
+                {
+                    last = e;
+                }
+            }
+            throw new WalletException("Could not connect to the network. Check your internet connection", last);
         }
 
         public async Task<string> BroadcastAsync(string rawHex, CancellationToken ct)
@@ -332,6 +350,12 @@ namespace Sillet.Chains.Utxo
             }
         }
 
+        public async Task<string> GetRawTxAsync(string txId, CancellationToken ct)
+        {
+            var json = await Http.GetJsonAsync(Base + "/txs/" + txId + "?includeHex=true&limit=1&instart=0&outstart=0", ct);
+            return json["hex"].AsString();
+        }
+
         public async Task<string> BroadcastAsync(string rawHex, CancellationToken ct)
         {
             var json = await Http.PostJsonAsync(Base + "/txs/push", new { tx = rawHex }, ct);
@@ -415,6 +439,12 @@ namespace Sillet.Chains.Utxo
         public Task<decimal> GetFeeRateAsync(FeeSpeed speed, CancellationToken ct)
         {
             return Task.FromResult(speed == FeeSpeed.Fast ? 2m : 1.1m);
+        }
+
+        public async Task<string> GetRawTxAsync(string txId, CancellationToken ct)
+        {
+            var json = await _api.GetAsync("/tx-specific/" + txId, ct);
+            return json["hex"].AsString();
         }
 
         public async Task<string> BroadcastAsync(string rawHex, CancellationToken ct)

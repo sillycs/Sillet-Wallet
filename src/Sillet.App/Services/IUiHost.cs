@@ -16,9 +16,12 @@ namespace Sillet.App.Services
         bool SaveFile(string fileName, string filter, byte[] data);
         string PickOpenPath(string filter);
         System.Threading.Tasks.Task<Sillet.Hardware.ILedgerTransport> ConnectLedgerAsync();
+        System.Threading.Tasks.Task<Sillet.Hardware.ITrezorTransport> ConnectTrezorAsync();
         bool SharesFiles { get; }
         System.Threading.Tasks.Task<string> PickBackupFileAsync();
         System.Threading.Tasks.Task<byte[]> PickImageAsync();
+        System.Threading.Tasks.Task<byte[]> PickBackdropAsync();
+        int[] AverageColor(string path);
         void ClearClipboardIf(string text);
         void ApplyTheme(IDictionary<string, string> colors);
         void SetCaptureProtection(bool on);
@@ -27,5 +30,7 @@ namespace Sillet.App.Services
         void ShowSystemNotification(string title, string message, string kind = "info");
         void ApplyBackground(bool on);
         void RestartApp();
+        bool CanInstall { get; }
+        void RunInstaller(bool dryRun);
     }
 }

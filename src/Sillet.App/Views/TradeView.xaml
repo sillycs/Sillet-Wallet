@@ -77,7 +77,7 @@
                         </Border>
 
                         <Grid Height="14" Panel.ZIndex="1">
-                            <Button Style="{StaticResource Button.Secondary}" Command="{Binding SwitchCommand}" Width="36" Height="36" Padding="0"
+                            <Button Style="{StaticResource Button.Primary}" Command="{Binding SwitchCommand}" Width="36" Height="36" Padding="0"
                                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-12" ToolTip="{c:Tr 'Switch'}">
                                 <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
@@ -109,6 +109,7 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="{Binding FeeText}" Style="{StaticResource Text.Label}" FontSize="12" Margin="4,10,4,0" Visibility="{Binding HasFee, Converter={StaticResource BoolToVis}}" />
                         <Grid Margin="4,14,4,0">
                             <TextBlock Text="{Binding RateText}" Style="{StaticResource Text.Label}" FontSize="12" />
                             <TextBlock Text="{Binding MinText}" Style="{StaticResource Text.Label}" FontSize="12" HorizontalAlignment="Right"
@@ -280,8 +281,6 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-                <TextBlock Grid.Row="2" Text="{c:Tr 'Status updates every few minutes while Sillet is open'}" Style="{StaticResource Text.Label}" FontSize="11.5"
-                           Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center" Margin="0,12,0,0" TextWrapping="Wrap" TextAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

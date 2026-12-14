@@ -81,8 +81,8 @@
                     </Button>
                     <Popup IsOpen="{Binding CurrencyPicker.IsCurrencyPickerOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=HomeCurrencyButton}" Placement="Bottom"
                                    HorizontalOffset="-366" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                                <Border DataContext="{Binding CurrencyPicker}" Width="400" Margin="12,0,12,16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
-                                        BorderThickness="1" Padding="0,14,0,8">
+                                <Border DataContext="{Binding CurrencyPicker}" Width="400" Margin="12,0,12,16" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
+                                        BorderThickness="0" Padding="0,14,0,8">
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.45" Color="Black" />
                                     </Border.Effect>

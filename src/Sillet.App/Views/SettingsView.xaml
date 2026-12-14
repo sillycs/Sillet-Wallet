@@ -25,7 +25,7 @@
         </Style>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,10,8,24">
+        <StackPanel MaxWidth="1280" HorizontalAlignment="Stretch" Margin="0,10,8,24">
             <TextBlock Text="{c:Tr 'Settings'}" Style="{StaticResource Text.Title}" Margin="0,0,0,0" c:Anim.Enter="True" />
             <Grid Uid="fixed" Margin="0,18,0,0">
                 <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Padding="38,9,12,9" FontSize="13"
@@ -64,7 +64,6 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="34" Height="34" CornerRadius="10" VerticalAlignment="Top" Margin="0,2,0,0" Background="{DynamicResource SurfacePressedBrush}">
                                         <Grid>
@@ -76,7 +75,7 @@
                                             </Border>
                                         </Grid>
                                     </Border>
-                                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                         <TextBox Style="{StaticResource Input}" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="32" Padding="8,5" FontSize="13"
                                                  HorizontalAlignment="Left" MinWidth="200" ToolTip="{c:Tr 'Click to rename'}" />
                                         <StackPanel Orientation="Horizontal" Margin="2,4,0,0">
@@ -84,21 +83,21 @@
                                             <TextBlock Text="{c:Tr '  ·  In use'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource PositiveBrush}"
                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Change photo'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,0"
-                                                Command="{Binding ChoosePhotoCommand}" />
-                                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Remove photo'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,0"
-                                                Command="{Binding RemovePhotoCommand}" Visibility="{Binding HasPhoto, Converter={StaticResource BoolToVis}}" />
-                                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Switch'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,0"
-                                                Command="{Binding SwitchCommand}" Visibility="{Binding IsOther, Converter={StaticResource BoolToVis}}" />
-                                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Export'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,0" ToolTip="{c:Tr 'Save an encrypted backup'}"
-                                                Command="{Binding ExportCommand}" Visibility="{Binding IsSeed, Converter={StaticResource BoolToVis}}" />
-                                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Addresses'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,0"
-                                                ToolTip="{c:Tr 'Save its public addresses to watch it on another computer or phone'}"
-                                                Command="{Binding ExportWatchCommand}" Visibility="{Binding HasAddresses, Converter={StaticResource BoolToVis}}" />
-                                        <Button Style="{StaticResource Button.Danger}" Content="{c:Tr 'Remove'}" Padding="12,6" FontSize="12.5"
-                                                Command="{Binding RemoveCommand}" Visibility="{Binding IsWatch, Converter={StaticResource BoolToVis}}" />
+                                        <WrapPanel Margin="0,8,0,-6">
+                                            <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Change photo'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                                    Command="{Binding ChoosePhotoCommand}" />
+                                            <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Remove photo'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                                    Command="{Binding RemovePhotoCommand}" Visibility="{Binding HasPhoto, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Switch'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                                    Command="{Binding SwitchCommand}" Visibility="{Binding IsOther, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Export'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6" ToolTip="{c:Tr 'Save an encrypted backup'}"
+                                                    Command="{Binding ExportCommand}" Visibility="{Binding IsSeed, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Addresses'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                                    ToolTip="{c:Tr 'Save its public addresses to watch it on another computer or phone'}"
+                                                    Command="{Binding ExportWatchCommand}" Visibility="{Binding HasAddresses, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource Button.Danger}" Content="{c:Tr 'Remove'}" Padding="12,6" FontSize="12.5" Margin="0,0,0,6"
+                                                    Command="{Binding RemoveCommand}" Visibility="{Binding IsWatch, Converter={StaticResource BoolToVis}}" />
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -174,6 +173,8 @@
                                                     Command="{Binding RemovePhotoCommand}" Visibility="{Binding HasPhoto, Converter={StaticResource BoolToVis}}" />
                                             <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Switch'}" Padding="12,6" FontSize="12.5"
                                                     Command="{Binding SwitchCommand}" Visibility="{Binding IsOther, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource Button.Danger}" Content="{c:Tr 'Remove'}" Padding="12,6" FontSize="12.5" Margin="6,0,0,0"
+                                                    Command="{Binding RemoveCommand}" Visibility="{Binding CanRemove, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
@@ -224,7 +225,7 @@
                             <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="{c:Tr 'Network'}" Style="{StaticResource Text.Label}" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
-                        <ComboBox Width="240" HorizontalAlignment="Left" ItemsSource="{Binding TokenNetworks}" SelectedItem="{Binding SelectedTokenNetwork, Mode=TwoWay}" DisplayMemberPath="Name" Style="{StaticResource Select}" />
+                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding TokenNetworks}" SelectedItem="{Binding SelectedTokenNetwork, Mode=TwoWay}" DisplayMemberPath="Name" Style="{StaticResource Select}" />
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
                             <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="{c:Tr 'Contract address'}" Style="{StaticResource Text.Label}" Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -275,7 +276,7 @@
                             <TextBlock Text="{c:Tr 'Language'}" />
                             <TextBlock Text="{c:Tr 'The whole app changes right away'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <ComboBox Grid.Column="1" Width="150" VerticalAlignment="Center" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" Style="{StaticResource Select}">
+                        <ComboBox Grid.Column="1" MinWidth="260" VerticalAlignment="Center" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" Style="{StaticResource Select}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Name}" />
@@ -307,8 +308,8 @@
                             </Button>
                             <Popup IsOpen="{Binding IsCurrencyPickerOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=CurrencyButton}" Placement="Bottom"
                                    HorizontalOffset="0" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                                <Border Width="400" Margin="12,0,12,16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
-                                        BorderThickness="1" Padding="0,14,0,8">
+                                <Border Width="400" Margin="12,0,12,16" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
+                                        BorderThickness="0" Padding="0,14,0,8">
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.45" Color="Black" />
                                     </Border.Effect>
@@ -407,12 +408,12 @@
                             <TextBlock Text="{c:Tr 'Refresh prices'}" />
                             <TextBlock Text="{c:Tr 'How often balances and prices update'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Border Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
+                        <Border MinWidth="210" Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                            <UniformGrid Rows="1">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Refresh" Content="{c:Tr '1 min'}" IsChecked="{Binding Refresh1, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Refresh" Content="{c:Tr '2 min'}" IsChecked="{Binding Refresh2, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="Refresh" Content="{c:Tr '5 min'}" IsChecked="{Binding Refresh5, Mode=TwoWay}" />
-                            </StackPanel>
+                            </UniformGrid>
                         </Border>
                     </Grid>
                     <Border Style="{StaticResource Divider}" />
@@ -425,11 +426,11 @@
                             <TextBlock Text="{c:Tr 'Start page'}" />
                             <TextBlock Text="{c:Tr 'What opens after you unlock'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Border Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
+                        <Border MinWidth="210" Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                            <UniformGrid Rows="1">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="StartPage" Content="{c:Tr 'Home'}" IsChecked="{Binding StartHome, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="StartPage" Content="{c:Tr 'Market'}" IsChecked="{Binding StartMarket, Mode=TwoWay}" />
-                            </StackPanel>
+                            </UniformGrid>
                         </Border>
                     </Grid>
                     <Border Style="{StaticResource Divider}" />
@@ -442,12 +443,12 @@
                             <TextBlock Text="{c:Tr 'Default fee speed'}" />
                             <TextBlock Text="{c:Tr 'Preselected when you send on networks that support it'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Border Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
+                        <Border MinWidth="210" Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                            <UniformGrid Rows="1">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="FeeSpeed" Content="{c:Tr 'Slow'}" IsChecked="{Binding DefaultFeeSlow, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="FeeSpeed" Content="{c:Tr 'Normal'}" IsChecked="{Binding DefaultFeeNormal, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="FeeSpeed" Content="{c:Tr 'Fast'}" IsChecked="{Binding DefaultFeeFast, Mode=TwoWay}" />
-                            </StackPanel>
+                            </UniformGrid>
                         </Border>
                     </Grid>
                 </StackPanel>
@@ -464,7 +465,7 @@
                     <ItemsControl ItemsSource="{Binding Themes}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="5" />
+                                <UniformGrid Columns="6" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -474,6 +475,32 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Border Style="{StaticResource Divider}" Margin="0,18,0,14" />
+                    <TextBlock Text="{c:Tr 'Background image'}" />
+                    <TextBlock Text="{c:Tr 'A picture behind the app, with a color layer so text stays easy to read'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,12" TextWrapping="Wrap" />
+                    <WrapPanel>
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Choose image'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                Command="{Binding ChooseBackdropCommand}" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Remove image'}" Padding="12,6" FontSize="12.5" Margin="0,0,6,6"
+                                Command="{Binding RemoveBackdropCommand}" Visibility="{Binding HasBackdropImage, Converter={StaticResource BoolToVis}}" />
+                    </WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding ShowManualDim, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{c:Tr 'Color layer'}" Style="{StaticResource Text.Label}" FontSize="12" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="&#x2212;" Padding="10,4" FontSize="12.5" Margin="12,0,6,0" Command="{Binding BackdropLessCommand}" />
+                        <TextBlock Text="{Binding BackdropDimText}" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="+" Padding="10,4" FontSize="12.5" Margin="6,0,0,0" Command="{Binding BackdropMoreCommand}" />
+                    </StackPanel>
+                    <Grid Margin="0,16,0,0" Visibility="{Binding HasBackdropImage, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{c:Tr 'Match the theme to your picture'}" />
+                            <TextBlock Text="{c:Tr 'Reads the whole picture to pick the app colors and the right amount of color layer so text stays readable'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding SyncWallpaper, Mode=TwoWay}" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -553,8 +580,8 @@
                                     Command="{Binding OpenPricePickerCommand}" IsEnabled="{Binding NotifyBitcoin}" ToolTip="{c:Tr 'Choose coins'}" />
                             <Popup IsOpen="{Binding IsPricePickerOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=PriceCoinsButton}" Placement="Bottom"
                                    HorizontalOffset="0" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                                <Border Width="340" Margin="12,0,12,16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
-                                        BorderThickness="1" Padding="16,14">
+                                <Border Width="340" Margin="12,0,12,16" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
+                                        BorderThickness="0" Padding="16,14">
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.45" Color="Black" />
                                     </Border.Effect>
@@ -615,6 +642,34 @@
                         </StackPanel>
                         <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding RunInBackground, Mode=TwoWay}" VerticalAlignment="Center" />
                     </Grid>
+                    <StackPanel Visibility="{Binding CanInstall, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource Divider}" />
+                        <Grid Margin="0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="{c:Tr 'Install and shortcuts'}" />
+                                <TextBlock Text="{c:Tr 'Put Sillet in your user folder and add a desktop or Start menu shortcut'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Set up'}" Command="{Binding RunInstallerCommand}" Padding="14,8" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding CanWatchTutorial, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource Divider}" />
+                        <Grid Margin="0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="{c:Tr 'Guided tour'}" />
+                                <TextBlock Text="{c:Tr 'Blob walks you through every part of Sillet again'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Watch tour'}" Command="{Binding ShowTutorialCommand}" Padding="14,8" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -626,32 +681,66 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="48" Height="48" CornerRadius="14" Background="{DynamicResource PositiveSoftBrush}" VerticalAlignment="Top">
-                        <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{DynamicResource PositiveBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Width="48" Height="48" CornerRadius="14" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource PositiveSoftBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SecurityLevel}" Value="good">
+                                        <Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding SecurityLevel}" Value="basic">
+                                        <Setter Property="Background" Value="{DynamicResource NegativeSoftBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SecurityLevel}" Value="good">
+                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SecurityLevel}" Value="basic">
+                                            <Setter Property="Foreground" Value="{DynamicResource NegativeBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Border>
-                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{c:Tr 'Security checkup'}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Border Style="{StaticResource Chip.Static}" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding SecurityLevelText}" FontSize="11" Foreground="{DynamicResource PositiveBrush}" />
-                                </Border>
-                            </StackPanel>
-                            <TextBlock Text="{Binding SecurityScoreText}" Style="{StaticResource Text.Label}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </Grid>
-                        <Grid Height="6" Margin="0,12,0,0">
-                            <Border CornerRadius="3" Background="{DynamicResource SurfacePressedBrush}" />
-                            <Border CornerRadius="3" Background="{DynamicResource PositiveBrush}" RenderTransformOrigin="0,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform ScaleX="{Binding SecurityScore, Mode=OneWay}" />
-                                </Border.RenderTransform>
-                            </Border>
-                        </Grid>
-                        <TextBlock Text="{Binding SecurityTip}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{c:Tr 'Security checkup'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <ToggleButton Style="{StaticResource InfoTip.Security}" />
                     </StackPanel>
+                    <Grid Grid.Column="2" Height="6" Margin="20,0" VerticalAlignment="Center">
+                        <Border CornerRadius="3" Background="{DynamicResource SurfacePressedBrush}" />
+                        <Border CornerRadius="3" RenderTransformOrigin="0,0.5">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource PositiveBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SecurityLevel}" Value="good">
+                                            <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SecurityLevel}" Value="basic">
+                                            <Setter Property="Background" Value="{DynamicResource NegativeBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Border.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding SecurityScore, Mode=OneWay}" />
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                    <TextBlock Grid.Column="3" Text="{Binding SecurityScoreText}" Style="{StaticResource Text.Label}" FontSize="12" VerticalAlignment="Center" />
                 </Grid>
             </Border>
             <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="24,6" c:Anim.Enter="True" c:Anim.Delay="130">
@@ -672,13 +761,13 @@
                             <TextBlock Text="{c:Tr 'Auto-lock'}" />
                             <TextBlock Text="{c:Tr 'Lock after inactivity'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Border Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
+                        <Border MinWidth="210" Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                            <UniformGrid Rows="1">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="AutoLock" Content="{c:Tr 'Off'}" IsChecked="{Binding AutoLockOff, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="AutoLock" Content="{c:Tr '5 min'}" IsChecked="{Binding AutoLock5, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="AutoLock" Content="{c:Tr '15 min'}" IsChecked="{Binding AutoLock15, Mode=TwoWay}" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="AutoLock" Content="{c:Tr '30 min'}" IsChecked="{Binding AutoLock30, Mode=TwoWay}" />
-                            </StackPanel>
+                            </UniformGrid>
                         </Border>
                     </Grid>
                     <Border Style="{StaticResource Divider}" />
@@ -846,19 +935,10 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{c:Tr 'Extra check for large sends'}" />
-                                <ToggleButton Style="{StaticResource InfoTip}" Tag="{c:Tr 'Above this value you type the last 4 characters of the address'}" />
-                            </StackPanel>
-                            <TextBlock Text="{c:Tr 'Type the last 4 characters above a limit'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="{c:Tr 'Only send to saved contacts'}" />
+                            <TextBlock Text="{c:Tr 'Blocks any address that is not in your contacts'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Border Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{c:Tr 'Off'}" IsChecked="{Binding LargeSendOff, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{Binding LargeSendLowText}" IsChecked="{Binding LargeSendLow, Mode=TwoWay}" />
-                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{Binding LargeSendHighText}" IsChecked="{Binding LargeSendHigh, Mode=TwoWay}" />
-                            </StackPanel>
-                        </Border>
+                        <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ContactsOnly, Mode=TwoWay}" VerticalAlignment="Center" />
                     </Grid>
                     <Border Style="{StaticResource Divider}" />
                     <Grid Margin="0,14">
@@ -867,10 +947,19 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="{c:Tr 'Only send to saved contacts'}" />
-                            <TextBlock Text="{c:Tr 'Blocks any address that is not in your contacts'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{c:Tr 'Extra check for large sends'}" />
+                                <ToggleButton Style="{StaticResource InfoTip}" Tag="{c:Tr 'Above this value you type the last 4 characters of the address'}" />
+                            </StackPanel>
+                            <TextBlock Text="{c:Tr 'Type the last 4 characters above a limit'}" Style="{StaticResource Text.Label}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" />
                         </StackPanel>
-                        <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ContactsOnly, Mode=TwoWay}" VerticalAlignment="Center" />
+                        <Border MinWidth="210" Grid.Column="1" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                            <UniformGrid Rows="1">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{c:Tr 'Off'}" IsChecked="{Binding LargeSendOff, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{Binding LargeSendLowText}" IsChecked="{Binding LargeSendLow, Mode=TwoWay}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="LargeSend" Content="{Binding LargeSendHighText}" IsChecked="{Binding LargeSendHigh, Mode=TwoWay}" />
+                            </UniformGrid>
+                        </Border>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -1399,7 +1488,7 @@
                                            Foreground="{DynamicResource TextSecondaryBrush}" />
                             </Border>
                             <TextBlock Grid.Column="1" Text="{c:Tr 'Close dialog'}" FontSize="13" Margin="12,0,0,0" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"><Border Style="{StaticResource Keycap}" Margin="5,0,0,0"><TextBlock Text="Esc" /></Border></StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"><Border Style="{StaticResource Keycap}" Margin="5,0,0,0" MinWidth="76"><TextBlock Text="Esc" /></Border></StackPanel>
                         </Grid>
                         <Grid Margin="0,6,22,6">
                             <Grid.ColumnDefinitions>
@@ -1506,7 +1595,16 @@
                         <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test receipt'}" Command="{Binding DevReceiptCommand}" Padding="14,8" Margin="0,0,8,8" />
                         <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test large payment'}" Command="{Binding DevBigPaymentCommand}" Padding="14,8" Margin="0,0,8,8" />
                         <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test 40 transfers'}" Command="{Binding DevManyEntriesCommand}" Padding="14,8" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test installer'}" Command="{Binding TestInstallerCommand}" Padding="14,8" Margin="0,0,8,8" Visibility="{Binding CanInstall, Converter={StaticResource BoolToVis}}" />
                         <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Clear test data'}" Command="{Binding DevClearCommand}" Padding="14,8" Margin="0,0,8,8" />
+                    </WrapPanel>
+                    <TextBlock Text="{c:Tr 'Special themes'}" Style="{StaticResource Text.Label}" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,8" />
+                    <WrapPanel>
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test Christmas'}" Command="{Binding PreviewThemeCommand}" CommandParameter="christmas" Padding="14,8" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test Halloween'}" Command="{Binding PreviewThemeCommand}" CommandParameter="halloween" Padding="14,8" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test Chile'}" Command="{Binding PreviewThemeCommand}" CommandParameter="chile" Padding="14,8" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Test birthday'}" Command="{Binding PreviewThemeCommand}" CommandParameter="birthday" Padding="14,8" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{c:Tr 'Stop testing themes'}" Command="{Binding PreviewThemeCommand}" Padding="14,8" Margin="0,0,8,8" />
                     </WrapPanel>
                     <TextBlock Text="{Binding DevStatus}" Style="{StaticResource Text.Label}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasDevStatus, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>

@@ -8,9 +8,16 @@ using System.Threading.Tasks;
 using Sillet.Core;
 using Sillet.Crypto;
 using Sillet.Encoding;
+using Sillet.Hardware;
 
 namespace Sillet.Chains.Utxo
 {
+    public sealed class UtxoPending
+    {
+        public IList<Utxo> Inputs;
+        public IList<TxOutput> Outputs;
+    }
+
     public enum UtxoAddressType
     {
         P2WPKH,
@@ -195,7 +202,12 @@ namespace Sillet.Chains.Utxo
 
         protected override string ComputeAddress(byte[] privateKey)
         {
-            var hash = Hashes.Hash160(Secp256k1.PublicKey(privateKey, true));
+            return AddressFromPublicKey(Secp256k1.PublicKey(privateKey, true));
+        }
+
+        public virtual string AddressFromPublicKey(byte[] compressedPublicKey)
+        {
+            var hash = Hashes.Hash160(compressedPublicKey);
             return AddressType == UtxoAddressType.P2WPKH
                 ? Bech32.EncodeSegwit(Bech32Hrp, 0, hash)
                 : Base58.Bitcoin.EncodeCheck(Bytes.Concat(new[] { P2pkhVersion }, hash));
@@ -257,6 +269,18 @@ namespace Sillet.Chains.Utxo
             return address != null && ScriptFor(address) != null;
         }
 
+        public virtual string AddressFromScript(byte[] script)
+        {
+            if (script == null) return null;
+            if (script.Length == 25 && script[0] == 0x76 && script[1] == 0xa9 && script[2] == 0x14 && script[23] == 0x88 && script[24] == 0xac)
+                return Base58.Bitcoin.EncodeCheck(Bytes.Concat(new[] { P2pkhVersion }, Bytes.Slice(script, 3, 20)));
+            if (script.Length == 23 && script[0] == 0xa9 && script[1] == 0x14 && script[22] == 0x87)
+                return Base58.Bitcoin.EncodeCheck(Bytes.Concat(new[] { P2shVersions[0] }, Bytes.Slice(script, 2, 20)));
+            if (Bech32Hrp != null && script.Length >= 4 && script.Length <= 42 && script[1] == script.Length - 2 && (script[0] == 0x00 || (script[0] >= 0x51 && script[0] <= 0x60)))
+                return Bech32.EncodeSegwit(Bech32Hrp, script[0] == 0x00 ? 0 : script[0] - 0x50, Bytes.Slice(script, 2, script.Length - 2));
+            return null;
+        }
+
         public override string ExplorerAddressUrl(string address)
         {
             return ExplorerBase + "/address/" + address;
@@ -308,6 +332,7 @@ namespace Sillet.Chains.Utxo
 
         public override async Task<PreparedTransfer> PrepareTransferAsync(Asset asset, string to, decimal amount, bool sendMax = false, CancellationToken ct = default(CancellationToken))
         {
+            if (IsWatchOnly && !CanSignOnDevice) throw new WalletException("This network can't be signed with your hardware wallet here yet. Send from your hardware wallet app");
             var amountRaw = (long)CheckTransfer(asset, to, amount, sendMax);
             var destScript = ScriptFor(to);
             var rateTask = Provider.GetFeeRateAsync(FeeSpeed, ct);
@@ -323,7 +348,7 @@ namespace Sillet.Chains.Utxo
             }
             else
             {
-                owned.Add(new OwnedAddress { Index = -1, Key = Key, Address = Address });
+                owned.Add(new OwnedAddress { Index = -1, Key = IsWatchOnly ? null : Key, Address = Address });
                 changeScript = ScriptFor(Address);
             }
             var utxoTasks = owned.Where(a => a.Balance != 0 || !HasChangeKeys).Select(async a =>
@@ -380,11 +405,13 @@ namespace Sillet.Chains.Utxo
                 }
             }
 
-            var signed = AddressType == UtxoAddressType.P2WPKH
-                ? UtxoTransactionBuilder.SignP2wpkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence)
-                : UsesForkId
-                    ? UtxoTransactionBuilder.SignBchP2pkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence)
-                    : UtxoTransactionBuilder.SignP2pkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence);
+            SignedUtxoTransaction signed = null;
+            if (!IsWatchOnly)
+                signed = AddressType == UtxoAddressType.P2WPKH
+                    ? UtxoTransactionBuilder.SignP2wpkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence)
+                    : UsesForkId
+                        ? UtxoTransactionBuilder.SignBchP2pkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence)
+                        : UtxoTransactionBuilder.SignP2pkh(selected, outputs, u => u.Key ?? Key, TxVersion, Sequence);
 
             long paidFee = total - outputs.Sum(o => o.Value);
             var transfer = new PreparedTransfer
@@ -395,9 +422,10 @@ namespace Sillet.Chains.Utxo
                 Amount = Units.FromRaw(amountRaw, Native.Decimals),
                 Fee = Units.FromRaw(paidFee, Native.Decimals),
                 FeeAsset = Native,
-                TxId = signed.TxId,
-                Payload = Hex.Encode(signed.Raw),
+                TxId = signed == null ? null : signed.TxId,
+                Payload = signed != null ? (object)Hex.Encode(signed.Raw) : new UtxoPending { Inputs = selected, Outputs = outputs },
             };
+            if (signed == null) transfer.Notes.Add(UsesTrezor ? "Confirm the payment on your Trezor" : "Confirm the payment on your Ledger");
             if (selected.Any(u => !u.Confirmed)) transfer.Notes.Add("Uses unconfirmed funds; it may take longer");
             if (HasChangeKeys && outputs.Count > 1) transfer.Notes.Add("The change goes to a new address of your wallet");
             if (paidFee * 10 > amountRaw) transfer.Notes.Add("The fee is more than 10% of the amount");
@@ -504,9 +532,117 @@ namespace Sillet.Chains.Utxo
             return transfer;
         }
 
-        protected override Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
+        public override bool SupportsDeviceSigning { get { return true; } }
+
+        public override bool SupportsTrezorSigning { get { return true; } }
+
+        private async Task<SignedUtxoTransaction> SignOnTrezorAsync(UtxoPending pending, CancellationToken ct)
         {
-            return Provider.BroadcastAsync((string)transfer.Payload, ct);
+            try
+            {
+                using (var device = await OpenTrezorAsync(ct))
+                {
+                    bool segwit = AddressType == UtxoAddressType.P2WPKH;
+                    var coin = TrezorBitcoin.CoinName(Id);
+                    var publicKey = await TrezorBitcoin.GetPublicKeyAsync(device, DerivationPath, coin, segwit, ct);
+                    if (!Bytes.Equal(ScriptFor(AddressFromPublicKey(publicKey)), ScriptFor(Address)))
+                        throw new WalletException("This Trezor has a different " + Name + " address than this wallet");
+                    var previous = new Dictionary<string, byte[]>();
+                    foreach (var input in pending.Inputs)
+                    {
+                        var key = input.TxId.ToLowerInvariant();
+                        if (!previous.ContainsKey(key)) previous[key] = Hex.Decode(await Provider.GetRawTxAsync(input.TxId, ct));
+                    }
+                    var request = new TrezorBitcoinRequest
+                    {
+                        Coin = coin,
+                        Path = DerivationPath,
+                        Segwit = segwit,
+                        Version = TxVersion,
+                        Sequence = Sequence,
+                        LockTime = 0,
+                        Inputs = pending.Inputs,
+                        Outputs = pending.Outputs,
+                        AddressOf = AddressFromScript,
+                        Previous = previous,
+                    };
+                    var answer = await TrezorBitcoin.SignAsync(device, request, ct);
+                    var signatures = new List<byte[]>();
+                    foreach (var der in answer.Signatures) signatures.Add(Bytes.Concat(der, new[] { UsesForkId ? (byte)0x41 : (byte)0x01 }));
+                    var built = UtxoTransactionBuilder.Assemble(pending.Inputs, pending.Outputs, TxVersion, Sequence, 0, signatures, publicKey, segwit);
+                    if (answer.Serialized.Length > 0 && !Bytes.Equal(answer.Serialized, built.Raw))
+                        throw new WalletException("The Trezor signed something different from what Sillet showed. Nothing was sent");
+                    return built;
+                }
+            }
+            catch (TrezorException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
+        private async Task<SignedUtxoTransaction> SignOnLedgerAsync(UtxoPending pending, CancellationToken ct)
+        {
+            try
+            {
+                using (var device = await OpenLedgerAsync())
+                {
+                    var info = await LedgerDashboard.GetAppAsync(device, ct);
+                    var publicKey = await LedgerBitcoin.GetPublicKeyAsync(device, DerivationPath, Name, ct);
+                    if (!Bytes.Equal(ScriptFor(AddressFromPublicKey(publicKey)), ScriptFor(Address)))
+                        throw new WalletException("This Ledger has a different " + Name + " address than this wallet");
+                    bool segwit = AddressType == UtxoAddressType.P2WPKH;
+                    var request = new LedgerBitcoinRequest
+                    {
+                        Path = DerivationPath,
+                        PublicKey = publicKey,
+                        ScriptCode = UtxoTransactionBuilder.P2pkhScript(Hashes.Hash160(publicKey)),
+                        Version = Bytes.UInt32LE(TxVersion),
+                        Sequence = Bytes.UInt32LE(Sequence),
+                        LockTime = 0,
+                        OutputsBlock = UtxoTransactionBuilder.OutputsBlock(pending.Outputs),
+                        Bip143 = segwit || UsesForkId,
+                        SigHash = UsesForkId ? (byte)0x41 : (byte)0x01,
+                        NewTransactionFlag = UsesForkId ? 0x03 : 0x02,
+                        TrustedForSegwit = info != null && info.AtLeast(1, 4),
+                    };
+                    bool needsPrevious = !request.Bip143 || request.TrustedForSegwit;
+                    foreach (var input in pending.Inputs)
+                    {
+                        request.Outpoints.Add(UtxoTransactionBuilder.OutpointBytes(input));
+                        request.Vouts.Add(input.Vout);
+                        request.Amounts.Add(Bytes.UInt64LE((ulong)input.Value));
+                        request.PreviousRaw.Add(needsPrevious ? Hex.Decode(await Provider.GetRawTxAsync(input.TxId, ct)) : null);
+                    }
+                    List<byte[]> signatures;
+                    try
+                    {
+                        signatures = await LedgerBitcoin.SignAsync(device, request, Name, ct);
+                    }
+                    catch (LedgerException e) when (UsesForkId && (e.Status == 0x6B00 || e.Status == 0x6A86 || e.Status == 0x6A80))
+                    {
+                        request.NewTransactionFlag = 0x02;
+                        signatures = await LedgerBitcoin.SignAsync(device, request, Name, ct);
+                    }
+                    return UtxoTransactionBuilder.Assemble(pending.Inputs, pending.Outputs, TxVersion, Sequence, 0, signatures, publicKey, segwit);
+                }
+            }
+            catch (LedgerException e)
+            {
+                throw new WalletException(e.Message);
+            }
+        }
+
+        protected override async Task<string> BroadcastPayloadAsync(PreparedTransfer transfer, CancellationToken ct)
+        {
+            var pending = transfer.Payload as UtxoPending;
+            if (pending != null)
+            {
+                var signedOnDevice = UsesTrezor ? await SignOnTrezorAsync(pending, ct) : await SignOnLedgerAsync(pending, ct);
+                transfer.TxId = signedOnDevice.TxId;
+                transfer.Payload = Hex.Encode(signedOnDevice.Raw);
+            }
+            return await Provider.BroadcastAsync((string)transfer.Payload, ct);
         }
 
         private decimal EstimateSize(int inputs, byte[][] outputScripts)

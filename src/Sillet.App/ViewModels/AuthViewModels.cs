@@ -514,6 +514,7 @@ namespace Sillet.App.ViewModels
             Sources = _main.Profiles.Items.Where(p => p.HasAddresses).ToList();
             ImportFileCommand = new RelayCommand(ImportFile);
             ReadLedgerCommand = new AsyncCommand(ReadLedgerAsync);
+            ReadTrezorCommand = new AsyncCommand(ReadTrezorAsync);
             PasteCommand = new RelayCommand(p =>
             {
                 var field = p as WatchField;
@@ -527,6 +528,51 @@ namespace Sillet.App.ViewModels
         public bool HasSources => Sources.Count > 0;
         public RelayCommand ImportFileCommand { get; }
         public AsyncCommand ReadLedgerCommand { get; }
+        public AsyncCommand ReadTrezorCommand { get; }
+
+        public IReadOnlyList<string> Devices { get; } = new[] { "Ledger", "Trezor" };
+
+        private string _deviceChoice = "Ledger";
+
+        public string DeviceChoice
+        {
+            get { return _deviceChoice; }
+            set { Set(ref _deviceChoice, value == "Trezor" ? "Trezor" : "Ledger"); }
+        }
+
+        private async Task ReadTrezorAsync()
+        {
+            Error = null;
+            try
+            {
+                var transport = await _main.Ui.ConnectTrezorAsync();
+                if (transport == null)
+                {
+                    Error = Loc.T("Connecting to Trezor needs Trezor Suite or Trezor Bridge on a computer");
+                    return;
+                }
+                var session = await Sillet.Hardware.TrezorSession.StartAsync(transport, System.Threading.CancellationToken.None);
+                using (session)
+                {
+                    var found = await Sillet.Hardware.TrezorImport.ReadAllAsync(session, System.Threading.CancellationToken.None);
+                    foreach (var item in found)
+                    {
+                        var field = Fields.FirstOrDefault(f => f.Group == item.Group);
+                        if (field != null) field.Address = item.Address;
+                    }
+                    DeviceChoice = "Trezor";
+                    _main.ShowToast(Loc.T("Addresses read from your Trezor. Check they match your device"));
+                }
+            }
+            catch (Sillet.Hardware.TrezorException e)
+            {
+                Error = Loc.T(e.Message);
+            }
+            catch (WalletException e)
+            {
+                Error = e.Message;
+            }
+        }
 
         private async Task ReadLedgerAsync()
         {
@@ -541,30 +587,11 @@ namespace Sillet.App.ViewModels
                 }
                 using (device)
                 {
-                    var ct = System.Threading.CancellationToken.None;
-                    var attempts = new[]
-                    {
-                        new KeyValuePair<string, Func<Task<Sillet.Hardware.LedgerAddress>>>("evm", () => Sillet.Hardware.LedgerEthereum.GetAddressAsync(device, Sillet.Hardware.LedgerEthereum.DefaultPath, ct)),
-                        new KeyValuePair<string, Func<Task<Sillet.Hardware.LedgerAddress>>>("solana", () => Sillet.Hardware.LedgerSolana.GetAddressAsync(device, Sillet.Hardware.LedgerSolana.DefaultPath, ct)),
-                        new KeyValuePair<string, Func<Task<Sillet.Hardware.LedgerAddress>>>("tron", () => Sillet.Hardware.LedgerTron.GetAddressAsync(device, Sillet.Hardware.LedgerTron.DefaultPath, ct)),
-                    };
-                    Sillet.Hardware.LedgerException last = null;
-                    foreach (var attempt in attempts)
-                    {
-                        try
-                        {
-                            var found = await attempt.Value();
-                            var field = Fields.FirstOrDefault(f => f.Group == attempt.Key);
-                            if (field != null) field.Address = found.Address;
-                            _main.ShowToast(Loc.F("{0} address read from your Ledger. Check it matches your device", WalletManager.WatchGroupName(attempt.Key)));
-                            return;
-                        }
-                        catch (Sillet.Hardware.LedgerException e) when (e.AppNotOpen)
-                        {
-                            last = e;
-                        }
-                    }
-                    Error = last != null ? Loc.T("Open the Ethereum, Solana or TRON app on your Ledger and try again") : null;
+                    var found = await Sillet.Hardware.LedgerImport.ReadOpenAppAsync(device, System.Threading.CancellationToken.None);
+                    var field = Fields.FirstOrDefault(f => f.Group == found.Group);
+                    if (field != null) field.Address = found.Address;
+                    DeviceChoice = "Ledger";
+                    _main.ShowToast(Loc.F("{0} address read from your Ledger. Check it matches your device", WalletManager.WatchGroupName(found.Group)));
                 }
             }
             catch (Sillet.Hardware.LedgerException e)
@@ -586,6 +613,7 @@ namespace Sillet.App.ViewModels
             {
                 if (!Set(ref _source, value) || value == null) return;
                 Fill(value.Name + (value.IsWatch ? "" : Loc.T(" (watch)")), value.Watch);
+                DeviceChoice = value.Device == "trezor" ? "Trezor" : "Ledger";
             }
         }
 
@@ -668,7 +696,7 @@ namespace Sillet.App.ViewModels
             }
             try
             {
-                _main.OpenWatchProfile(Name, Fields.Where(f => f.Address.Length > 0).ToDictionary(f => f.Group, f => f.Address));
+                _main.OpenWatchProfile(Name, Fields.Where(f => f.Address.Length > 0).ToDictionary(f => f.Group, f => f.Address), DeviceChoice == "Trezor" ? "trezor" : "ledger");
             }
             catch (WalletException e)
             {

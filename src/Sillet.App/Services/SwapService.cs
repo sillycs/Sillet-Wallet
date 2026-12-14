@@ -129,7 +129,7 @@ namespace Sillet.App.Services
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             _http = new HttpClient(Sillet.Net.Http.NewHandler()) { Timeout = TimeSpan.FromSeconds(25) };
             _http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("Sillet/1.3");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("Sillet/" + AppInfo.CurrentVersion);
         }
 
         public async Task<string> NetworkCodeAsync(string symbol, string chainId, CancellationToken ct = default(CancellationToken))
@@ -224,36 +224,57 @@ namespace Sillet.App.Services
 
         private async Task<JsonValue> SendAsync(HttpMethod method, string path, string body, CancellationToken ct, bool allowError = false)
         {
-            try
+            var attempts = method == HttpMethod.Get ? 3 : 1;
+            for (int attempt = 1; ; attempt++)
             {
-                using (var request = new HttpRequestMessage(method, Api + path))
+                try
                 {
-                    if (body != null) request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-                    using (var response = await _http.SendAsync(request, ct))
-                    {
-                        var text = await response.Content.ReadAsStringAsync();
-                        JsonValue json = null;
-                        try
-                        {
-                            json = JsonValue.Parse(text);
-                        }
-                        catch (FormatException)
-                        {
-                        }
-                        if (response.IsSuccessStatusCode && json != null) return json;
-                        if (allowError && json != null && json.IsObject) return json;
-                        var message = json != null && json.IsObject ? Str(json, "message") ?? Str(json, "error") : null;
-                        throw new SwapException(string.IsNullOrEmpty(message) ? Loc.F("The swap service answered with an error ({0})", (int)response.StatusCode) : MainMessage(message));
-                    }
+                    return await SendOnceAsync(method, path, body, ct, allowError);
                 }
+                catch (HttpRequestException ex)
+                {
+                    if (attempt >= attempts || ct.IsCancellationRequested) throw new SwapException(Loc.F("No connection to the swap service ({0})", Reason(ex)));
+                }
+                catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    if (attempt >= attempts) throw new SwapException(Loc.T("The swap service took too long"));
+                }
+                await Task.Delay(700 * attempt, ct);
             }
-            catch (HttpRequestException)
+        }
+
+        private static string Reason(Exception error)
+        {
+            var inner = error;
+            while (inner.InnerException != null) inner = inner.InnerException;
+            var text = (inner.Message ?? "").Trim();
+            if (text.Length > 90) text = text.Substring(0, 90);
+            return text.Length == 0 ? inner.GetType().Name : text;
+        }
+
+        private async Task<JsonValue> SendOnceAsync(HttpMethod method, string path, string body, CancellationToken ct, bool allowError)
+        {
+            using (var request = new HttpRequestMessage(method, Api + path))
             {
-                throw new SwapException(Loc.T("No connection to the swap service"));
-            }
-            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-            {
-                throw new SwapException(Loc.T("The swap service took too long"));
+                if (body != null) request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using (var response = await _http.SendAsync(request, ct))
+                {
+                    var text = await response.Content.ReadAsStringAsync();
+                    if ((int)response.StatusCode == 403 && (text.IndexOf("1006", StringComparison.Ordinal) >= 0 || text.IndexOf("cloudflare", StringComparison.OrdinalIgnoreCase) >= 0))
+                        throw new SwapException(Loc.T("The swap provider has blocked your IP address (error 1006). Try another network or a VPN, or ask Exolix support to lift the block"));
+                    JsonValue json = null;
+                    try
+                    {
+                        json = JsonValue.Parse(text);
+                    }
+                    catch (FormatException)
+                    {
+                    }
+                    if (response.IsSuccessStatusCode && json != null) return json;
+                    if (allowError && json != null && json.IsObject) return json;
+                    var message = json != null && json.IsObject ? Str(json, "message") ?? Str(json, "error") : null;
+                    throw new SwapException(string.IsNullOrEmpty(message) ? Loc.F("The swap service answered with an error ({0})", (int)response.StatusCode) : MainMessage(message));
+                }
             }
         }
 
