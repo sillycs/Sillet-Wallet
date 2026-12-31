@@ -81,6 +81,14 @@ namespace Sillet.App.Services
         }
 
         [MethodImpl(MethodImplOptions.Synchronized)]
+        public bool Remove(HistoryEntry entry)
+        {
+            var removed = _entries.Remove(entry);
+            if (removed) Save();
+            return removed;
+        }
+
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public int RemoveWhere(Predicate<HistoryEntry> match)
         {
             var removed = _entries.RemoveAll(match);

@@ -111,6 +111,7 @@ namespace Sillet.App.ViewModels
             CancelPaymentCommand = new RelayCommand(p => Replace(true));
             RetryCommand = new RelayCommand(p => Retry());
             CloseReceiptCommand = new RelayCommand(() => IsReceiptOpen = false);
+            DeleteReceiptCommand = new RelayCommand(() => { var ignored = DeleteReceiptAsync(); });
             DownloadReceiptCommand = new RelayCommand(DownloadReceipt);
             CopyRowCommand = new RelayCommand(p =>
             {
@@ -268,6 +269,19 @@ namespace Sillet.App.ViewModels
         }
 
         public RelayCommand CloseReceiptCommand { get; }
+        public RelayCommand DeleteReceiptCommand { get; }
+
+        private async Task DeleteReceiptAsync()
+        {
+            var item = _receipt;
+            if (item == null) return;
+            if (!await _main.ConfirmAsync(Loc.T("Delete from history"), Loc.T("Removes this transaction from the list on this device. It stays on the blockchain and no copy is kept here"), Loc.T("Delete"), true)) return;
+            _main.History.Remove(item.Entry);
+            IsReceiptOpen = false;
+            _receipt = null;
+            Reload();
+            _main.ShowToast(Loc.T("Transaction deleted"));
+        }
         public RelayCommand DownloadReceiptCommand { get; }
         public RelayCommand CopyRowCommand { get; }
         public ActivityItem ReceiptItem => _receipt;

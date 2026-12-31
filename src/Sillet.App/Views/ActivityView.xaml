@@ -341,6 +341,10 @@
                                 HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="{Binding ReceiptHasExplorer, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{c:Tr 'View in explorer'}" />
                         </Button>
+                        <Button Style="{StaticResource Button.Secondary}" Command="{Binding DeleteReceiptCommand}" Padding="16,10"
+                                HorizontalAlignment="Stretch" Margin="0,8,0,0">
+                            <TextBlock Text="{c:Tr 'Delete from history'}" />
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>

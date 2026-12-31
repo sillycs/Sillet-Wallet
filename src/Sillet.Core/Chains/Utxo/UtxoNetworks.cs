@@ -8,7 +8,7 @@ namespace Sillet.Chains.Utxo
 {
     public sealed class BitcoinChain : UtxoChain
     {
-        private readonly IUtxoProvider _provider = new EsploraProvider("bitcoin", "https://mempool.space/api", "https://blockstream.info/api");
+        private readonly IUtxoProvider _provider = new FallbackProvider(new EsploraProvider("bitcoin", "https://mempool.space/api", "https://blockstream.info/api"), new BlockCypherProvider("btc"));
 
         public override string Id { get { return "bitcoin"; } }
         public override string Name { get { return "Bitcoin"; } }
@@ -24,7 +24,7 @@ namespace Sillet.Chains.Utxo
 
     public sealed class LitecoinChain : UtxoChain
     {
-        private readonly IUtxoProvider _provider = new EsploraProvider("litecoin", "https://litecoinspace.org/api");
+        private readonly IUtxoProvider _provider = new FallbackProvider(new EsploraProvider("litecoin", "https://litecoinspace.org/api"), new FallbackProvider(new BlockCypherProvider("ltc"), new BlockbookProvider("litecoin", null, "https://ltc1.trezor.io/api/v2", "https://ltc2.trezor.io/api/v2")));
 
         public override string Id { get { return "litecoin"; } }
         public override string Name { get { return "Litecoin"; } }
@@ -41,7 +41,7 @@ namespace Sillet.Chains.Utxo
 
     public sealed class DogecoinChain : UtxoChain
     {
-        private readonly IUtxoProvider _provider = new BlockCypherProvider("doge");
+        private readonly IUtxoProvider _provider = new FallbackProvider(new BlockCypherProvider("doge"), new BlockbookProvider("dogecoin", null, "https://doge1.trezor.io/api/v2", "https://doge2.trezor.io/api/v2"));
 
         public override string Id { get { return "dogecoin"; } }
         public override string Name { get { return "Dogecoin"; } }

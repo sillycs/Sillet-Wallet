@@ -162,6 +162,7 @@
                 </Button>
                 <Button Classes="secondary" Content="{ui:Tr 'View in explorer'}" Command="{Binding OpenTxCommand}" CommandParameter="{Binding ReceiptItem}"
                         HorizontalAlignment="Stretch" IsVisible="{Binding ReceiptHasExplorer}" />
+                <Button Classes="secondary" Content="{ui:Tr 'Delete from history'}" Command="{Binding DeleteReceiptCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
             </StackPanel>
         </ScrollViewer>
     </Border>
